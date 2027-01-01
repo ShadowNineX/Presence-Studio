@@ -3,8 +3,9 @@ using DiscordPresenceSharp;
 namespace PresenceStudio.Core;
 
 /// <summary>One desktop IPC client. The UI submits snapshots, never a mutable draft.</summary>
-public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposable
+public sealed class Session(DiscordIpcOptions? options = null, TimeProvider? timeProvider = null) : IAsyncDisposable
 {
+    private readonly TimeProvider time = timeProvider ?? TimeProvider.System;
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly Lock connectionLock = new();
     private CancellationTokenSource? connecting;
@@ -14,6 +15,23 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
     public Presence? Pending { get; private set; }
     public DateTimeOffset? Started { get; private set; }
     public bool Live => Published != null && client?.IsConnected == true;
+
+    // Only the acknowledged snapshot may be used for automatic clock updates.
+    public bool LocalTimeRefreshDue => Published?.Clock == ClockMode.LocalTime && Live &&
+        Started != Presence.LocalClockStart(time.GetLocalNow());
+
+    public async Task RefreshLocalTimeAsync(CancellationToken token = default)
+    {
+        if (!gate.Wait(0, token)) return;
+        try
+        {
+            if (!LocalTimeRefreshDue || Published is not { } snapshot || client is not { } target) return;
+            var activity = snapshot.Compose(time.GetLocalNow());
+            await target.SetPresenceAsync(activity, token);
+            Started = activity.Start;
+        }
+        finally { gate.Release(); }
+    }
 
     public DateTimeOffset? TimerOrigin(Presence draft) =>
         Published is { } last && last.ProfileId == draft.ProfileId &&
@@ -32,16 +50,16 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             var id = draft.ApplicationId.Trim();
-            var origin = TimerOrigin(draft);
-            var activity = draft.Compose(origin ?? DateTimeOffset.UtcNow);
+            var origin = draft.Clock == ClockMode.LocalTime ? null : TimerOrigin(draft);
+            var activity = draft.Compose(origin ?? time.GetLocalNow());
             Pending = draft;
             async Task Send(DiscordPresenceClient target)
             {
                 // Validate before IPC, but only start a relative timer after READY.
                 if (origin == null)
                 {
-                    origin = DateTimeOffset.UtcNow;
-                    if (draft.Clock is ClockMode.Elapsed or ClockMode.Countdown)
+                    origin = time.GetLocalNow();
+                    if (draft.Clock is ClockMode.Elapsed or ClockMode.Countdown or ClockMode.LocalTime)
                         activity = draft.Compose(origin.Value);
                 }
                 // Clear withdraws an unsent draft. Once submitted, wait for the
@@ -80,7 +98,7 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
                 if (!client.IsConnected) await client.ConnectAsync(preparation.Token);
                 await Send(client);
             }
-            Started = origin;
+            Started = draft.Clock == ClockMode.LocalTime ? activity.Start : origin;
             Published = draft;
         }
         finally

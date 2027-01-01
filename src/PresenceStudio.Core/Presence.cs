@@ -3,7 +3,7 @@ using DiscordPresenceSharp;
 
 namespace PresenceStudio.Core;
 
-public enum ClockMode { None, Elapsed, Countdown, Custom }
+public enum ClockMode { None, Elapsed, Countdown, Custom, LocalTime }
 
 public sealed class DraftError(string propertyName, string message) : ArgumentException(message)
 {
@@ -48,6 +48,10 @@ public sealed record Presence
     public bool HasParty() => !string.IsNullOrWhiteSpace(Size) || !string.IsNullOrWhiteSpace(Capacity);
     public bool PartyConflict() => HasParty() && Type != ActivityType.Playing;
     public bool TimerConflict() => Type == ActivityType.Competing && Clock != ClockMode.None;
+
+    // Discord displays elapsed seconds. Use the current offset even on days
+    // when the clocks changed between midnight and now.
+    internal static DateTimeOffset LocalClockStart(DateTimeOffset localNow) => localNow - localNow.TimeOfDay;
 
     public DiscordActivity Compose(DateTimeOffset now)
     {
@@ -96,6 +100,7 @@ public sealed record Presence
         if (TimerConflict())
             throw new DraftError(nameof(Clock), "Turn off the timer for Competing activities.");
         if (Clock == ClockMode.Elapsed) return activity.WithTimestamps(now);
+        if (Clock == ClockMode.LocalTime) return activity.WithTimestamps(LocalClockStart(now));
         if (Clock == ClockMode.Countdown)
         {
             if (!int.TryParse(Minutes, out int minutes) || minutes is < 1 or > 10080)

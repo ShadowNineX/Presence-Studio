@@ -32,6 +32,7 @@ public sealed partial class MainWindow : Window
         ApplySettings();
         UpdateCaption();
         tray = new Tray(this);
+        if (PortableUpdateWorker.Probing) return;
         AppWindow.Closing += (_, e) =>
         {
             if (closed) return;
@@ -59,14 +60,51 @@ public sealed partial class MainWindow : Window
 
     internal async void Start()
     {
+        if (UserInstall.Installed && !UserInstall.RemovalRequested)
+        {
+            try { UserInstall.Register(); }
+            catch { Editor.Warn("Windows couldn’t refresh the Installed apps entry."); }
+        }
+        if (UserInstall.RemovalRequested)
+        {
+            Activate();
+            if (!await ShowSetupAsync(firstRun: false)) Quit();
+            return;
+        }
         if (!tray.Available) TrayLost();
         else if (PortableUpdateWorker.Recovered)
         {
             Activate();
             Editor.Warn("The update couldn’t start. Your previous version was restored.");
         }
-        else if (!Editor.Data.LaunchHidden(tray.Available, Editor.NeedsAttention)) Activate();
+        else if (UserInstall.Handoff || !Editor.Data.LaunchHidden(tray.Available, Editor.NeedsAttention)) Activate();
+        if (WindowsRelease.Portable && !UserInstall.Installed && !Editor.Data.InstallChoiceMade &&
+            AppWindow.IsVisible && !Editor.NeedsAttention)
+        {
+            if (await ShowSetupAsync(firstRun: true)) return;
+        }
         if (Editor.Data.AutoApply && Editor.Data.Resume is { } last && !Editor.NeedsAttention) await Editor.ApplyAsync(last);
+    }
+
+    private async Task<bool> ShowSetupAsync(bool firstRun)
+    {
+        // A ContentDialog needs the editor's XamlRoot to be connected, which
+        // can happen after Activate returns on a cold launch.
+        if (!Editor.IsLoaded)
+        {
+            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Loaded(object sender, RoutedEventArgs args) => ready.TrySetResult();
+            Editor.Loaded += Loaded;
+            await ready.Task;
+            Editor.Loaded -= Loaded;
+        }
+        if (exiting) return true;
+        try { return await Editor.ManageInstallationAsync(firstRun); }
+        catch (Exception ex)
+        {
+            Editor.Warn("Couldn’t open setup. Try again in Settings. " + ex.Message);
+            return false;
+        }
     }
 
     internal void Minimized()
@@ -92,6 +130,27 @@ public sealed partial class MainWindow : Window
     }
 
     internal async void ClearFromTray() => await Editor.StopAsync();
+
+    internal async Task<bool> ChangeInstallationAsync(bool remove)
+    {
+        if (exiting) return true;
+        exiting = true;
+        Shell.IsHitTestVisible = false;
+        try
+        {
+            if (remove) await UserInstall.RemoveAsync();
+            else await UserInstall.InstallAsync();
+        }
+        catch (Exception ex)
+        {
+            exiting = false;
+            Shell.IsHitTestVisible = true;
+            Editor.Warn((remove ? "Couldn’t uninstall. " : "Couldn’t install. ") + ex.Message);
+            return false;
+        }
+        await FinishExitAsync();
+        return true;
+    }
 
     internal async Task RestartForUpdateAsync(string directory, string digest, CancellationToken token)
     {

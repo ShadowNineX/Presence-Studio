@@ -16,6 +16,9 @@ public sealed class Library
     public bool StartInTray { get; set; }
     public bool AutoApply { get; set; }
     public bool AutomaticUpdates { get; set; } = true;
+    public bool WebPreviews { get; set; } = true;
+    public bool InstallChoiceMade { get; set; }
+    public HashSet<Guid> BlockedPreviews { get; set; } = [];
     public Presence? Resume { get; set; }
     public int Theme { get; set; }
 
@@ -30,7 +33,10 @@ public sealed class Library
         set => Profiles[Selected] = value;
     }
 
-    public void Add(Presence draft)
+    [JsonIgnore]
+    public bool CanPreview => WebPreviews && !BlockedPreviews.Contains(Current.ProfileId);
+
+    public void Add(Presence draft, bool imported = false)
     {
         if (Profiles.Count >= Limit) throw new ArgumentException("Delete a profile before adding another. The limit is 100.");
         var title = draft.Profile.Trim();
@@ -42,6 +48,9 @@ public sealed class Library
             name = $"{prefix} ({i})";
         Profiles.Add(draft with { ProfileId = Guid.NewGuid(), Profile = name });
         Selected = Profiles.Count - 1;
+        if (BlockedPreviews.Contains(draft.ProfileId) ||
+            imported && (WebArtwork.Source(draft.Large) != null || WebArtwork.Source(draft.Small) != null))
+            BlockedPreviews.Add(Current.ProfileId);
     }
 
     public bool CanRemove(Session session) => Current.ProfileId != session.Pending?.ProfileId &&
@@ -49,6 +58,7 @@ public sealed class Library
 
     public void Remove()
     {
+        BlockedPreviews.Remove(Current.ProfileId);
         Profiles.RemoveAt(Selected);
         if (Profiles.Count == 0) Profiles.Add(new());
         Selected = Math.Min(Selected, Profiles.Count - 1);

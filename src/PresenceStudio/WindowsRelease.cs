@@ -21,15 +21,28 @@ internal static class WindowsRelease
 
     internal static bool StartsAtLogin()
     {
+        if (App.Isolated) return false;
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);
         return key?.GetValue(AppName) is string;
     }
 
     internal static void SetStartup(bool start)
     {
+        if (App.Isolated) return;
         using var key = Registry.CurrentUser.CreateSubKey(RunKey);
         if (start) key.SetValue(AppName, $"\"{Environment.ProcessPath}\"");
         else key.DeleteValue(AppName, false);
+    }
+
+    internal static bool MoveStartup(string source, string? destination)
+    {
+        if (App.Isolated) return false;
+        using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
+        if (key?.GetValue(AppName) is not string command ||
+            !command.Equals($"\"{source}\"", StringComparison.OrdinalIgnoreCase)) return false;
+        if (destination == null) key.DeleteValue(AppName, false);
+        else key.SetValue(AppName, $"\"{destination}\"");
+        return true;
     }
 
     internal static async Task<Release?> LatestAsync(CancellationToken token)

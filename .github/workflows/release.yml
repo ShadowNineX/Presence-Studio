@@ -9,7 +9,7 @@ on:
       tag:
         description: Stable version to build and test without publishing
         required: true
-        default: v1.0.0
+        default: v1.1.0
         type: string
 
 permissions:

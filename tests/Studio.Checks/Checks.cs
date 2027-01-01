@@ -104,6 +104,8 @@ internal static class Checks
 
         await TestStorage();
         await UpdateChecks.Run();
+        await TestArtwork();
+        await TestLocalTime(draft);
         await TestWithdrawBeforeReady(draft);
         await TestPendingClear(draft);
         await using var peer = new DiscordPeer();
@@ -147,6 +149,108 @@ internal static class Checks
         await Refuses<ObjectDisposedException>(() => session.ApplyAsync(draft), "reopening a disposed session");
         Console.WriteLine("PASS DiscordPresenceSharp named pipe set, reject, retry, update, clear and disposal");
         Console.WriteLine($"PASS {count} checks. Sampled with local files and a private IPC endpoint.");
+    }
+
+    private sealed class ArtworkFixture : HttpMessageHandler
+    {
+        public int Requests;
+        public string Next = "/picture.gif";
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            Requests++;
+            Require(request.Method == HttpMethod.Get && request.Headers.Authorization == null &&
+                request.Headers.Referrer == null && !request.Headers.Contains("Cookie"), "anonymous artwork requests");
+            if (request.RequestUri!.AbsolutePath == "/redirect")
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Redirect)
+                    { Headers = { Location = new Uri(Next, UriKind.RelativeOrAbsolute) } });
+            var content = new ByteArrayContent("GIF89a"u8.ToArray());
+            if (request.RequestUri.AbsolutePath == "/oversize") content.Headers.ContentLength = WebArtwork.Limit + 1;
+            return Task.FromResult(new HttpResponseMessage { Content = content });
+        }
+    }
+
+    private static async Task TestArtwork()
+    {
+        foreach (var value in new[] { "local-key", "file:///test.png", "http://localhost/test", "https://127.0.0.1/a",
+                    "https://example.org:8443/b", "https://user@example.org/path", "https://[::1]/" })
+            Require(WebArtwork.Source(value) == null, "skip keys and non-public web links");
+        var fixture = new ArtworkFixture();
+        using var http = new HttpClient(fixture);
+        var loader = new WebArtwork(http);
+        var url = WebArtwork.Source("  https://example.org/redirect ")!;
+        var bytes = await loader.DownloadAsync(url, default);
+        Require(fixture.Requests == 2 && bytes.AsSpan().SequenceEqual("GIF89a"u8), "direct GIF bytes survive relative redirects");
+        foreach (var target in new[] { "http://example.org/image", "https://127.0.0.1/image", "/oversize", "/redirect" })
+        {
+            fixture.Next = target;
+            await Refuses<InvalidDataException>(() => loader.DownloadAsync(url, default), "bad or oversized image");
+        }
+        Console.WriteLine("PASS web preview addresses, redirects and size limits");
+    }
+
+    private sealed class TestClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now.ToUniversalTime();
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.CreateCustomTimeZone("Fixture", Now.Offset, "Fixture", "Fixture");
+    }
+
+    private static async Task TestLocalTime(Presence draft)
+    {
+        var clock = new TestClock(new(2027, 3, 27, 23, 59, 57, TimeSpan.FromMinutes(345)));
+        var shared = draft with { Clock = ClockMode.LocalTime, Start = "unused", Minutes = "0" };
+        var preview = shared.Compose(clock.Now);
+        Require(preview.End == null && clock.Now - preview.Start == clock.Now.TimeOfDay, "local clock uses wall time including fractional offsets");
+        Require((shared with { Type = ActivityType.Competing }).TimerConflict(), "Competing excludes local time");
+        await using var peer = new DiscordPeer();
+        await using var session = new Session(peer.Options, clock);
+        var apply = session.ApplyAsync(shared);
+        await peer.Ready(shared.ApplicationId);
+        var initial = await peer.Activity();
+        await apply;
+        CheckClock(initial);
+        var library = new Library { Current = shared with { Details = "Private edit", Clock = ClockMode.None } };
+        clock.Now = clock.Now.AddSeconds(2);
+        Require(!session.LocalTimeRefreshDue, "no per-second RPC");
+        await session.RefreshLocalTimeAsync();
+        clock.Now = clock.Now.AddSeconds(1);
+        Require(session.LocalTimeRefreshDue, "new day refreshes published clock");
+        var rollover = session.RefreshLocalTimeAsync();
+        var midnight = await peer.Activity();
+        await rollover;
+        CheckClock(midnight);
+        Require(!session.LocalTimeRefreshDue && session.Started == clock.Now, "clock resets at midnight");
+        Require(midnight.GetProperty("details").GetString() == shared.Details && library.Current.Details != shared.Details,
+            "automatic refresh sends only the published activity");
+        clock.Now = clock.Now.AddHours(2).ToOffset(clock.Now.Offset.Add(TimeSpan.FromHours(1)));
+        Require(session.LocalTimeRefreshDue, "offset change requires a correction");
+        var rejected = session.RefreshLocalTimeAsync();
+        await peer.Activity(true);
+        await Refuses<DiscordRpcException>(() => rejected, "failed clock correction");
+        Require(session.LocalTimeRefreshDue, "rejected correction can retry");
+        var retry = session.RefreshLocalTimeAsync();
+        var corrected = await peer.Activity();
+        await retry;
+        CheckClock(corrected);
+        Require(!session.LocalTimeRefreshDue, "clock corrected after time zone change");
+        clock.Now = clock.Now.AddDays(2);
+        var wake = session.RefreshLocalTimeAsync();
+        var clear = session.StopAsync();
+        CheckClock(await peer.Activity());
+        await wake;
+        Require((await peer.Activity()).ValueKind is JsonValueKind.Null or JsonValueKind.Undefined, "clear follows clock refresh");
+        await clear;
+        clock.Now = clock.Now.AddDays(1);
+        await session.RefreshLocalTimeAsync();
+        Require(!session.LocalTimeRefreshDue && session.Published == null, "clock never revives cleared activity");
+        Console.WriteLine("PASS local clock, midnight, offset correction, private edits and queued clear");
+
+        void CheckClock(JsonElement activity)
+        {
+            var stamp = activity.GetProperty("timestamps");
+            Require(stamp.GetProperty("start").GetInt64() == (clock.Now - clock.Now.TimeOfDay).ToUnixTimeSeconds()
+                && !stamp.TryGetProperty("end", out _), "Discord receives the local clock as elapsed time");
+        }
     }
 
     private static async Task TestWithdrawBeforeReady(Presence draft)
@@ -213,7 +317,7 @@ internal static class Checks
             Require(warning == null && data.Selected == 0 && data.Profiles.Count == 1 && data.Theme == 0, "first run follows Windows");
             data.Add(data.Current);
             Require(data.Selected == 1 && data.Current.Profile == "After hours (2)", "unique duplicate selected");
-            data.Current = data.Current with { Details = "Persistent draft" };
+            data.Current = data.Current with { Details = "Persistent draft", Clock = ClockMode.LocalTime };
             data.Sounds = false;
             data.AutomaticUpdates = false;
             data.StartInTray = true;
@@ -229,6 +333,24 @@ internal static class Checks
             Require(roundTrip.Current == data.Current && !roundTrip.Sounds && roundTrip.StartInTray, "settings and selected draft restored");
             Require(!roundTrip.AutomaticUpdates, "update opt-out persists");
             Require(roundTrip.Resume?.Details == "Persistent draft", "resume excludes private edits");
+            Require(roundTrip.Resume?.Clock == ClockMode.LocalTime && roundTrip.WebPreviews && !roundTrip.InstallChoiceMade,
+                "local time round trips and existing profiles get preview and setup defaults");
+            var imports = new Library { InstallChoiceMade = true };
+            imports.Add(new Presence { Small = "https://example.org/icon.gif" }, imported: true);
+            Require(!imports.CanPreview, "imported links need approval");
+            imports.Add(imports.Current);
+            Require(!imports.CanPreview, "duplicating blocked imports cannot grant approval");
+            imports.WebPreviews = false;
+            store.Save(imports);
+            var reloaded = store.Load(out _);
+            Require(reloaded.InstallChoiceMade && !reloaded.WebPreviews, "installation choice and web preview setting survive restart");
+            reloaded.WebPreviews = true;
+            Require(!reloaded.CanPreview, "global toggle cannot grant import approval");
+            reloaded.BlockedPreviews.Remove(reloaded.Current.ProfileId);
+            Require(reloaded.CanPreview, "approved profile loads links");
+            reloaded.Remove();
+            Require(!reloaded.CanPreview, "approval does not transfer between profiles");
+            store.Save(data);
             roundTrip.Remember(null);
             Require(roundTrip.Resume == null, "clear removes resume data");
             if (OperatingSystem.IsWindows())

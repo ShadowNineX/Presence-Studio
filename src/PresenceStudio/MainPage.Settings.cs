@@ -6,7 +6,21 @@ namespace PresenceStudio;
 
 public sealed partial class MainPage
 {
+    private bool showingSettings;
+
     private async void ShowSettings(object sender, RoutedEventArgs e)
+    {
+        if (showingSettings || quitting || !IsLoaded) return;
+        showingSettings = true;
+        try { await OpenSettingsAsync(ReferenceEquals(sender, UpdateIndicator)); }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException or OperationCanceledException)
+        {
+            if (!quitting) Warn("Settings couldn’t open. Finish the current dialog and try again.");
+        }
+        finally { showingSettings = false; }
+    }
+
+    private async Task OpenSettingsAsync(bool showUpdates)
     {
         var dialog = new ContentDialog
         {
@@ -63,6 +77,11 @@ public sealed partial class MainPage
             return toggle;
         }
         Toggle("UI sounds", Data.Sounds, on => { Data.Sounds = on; Host.ApplySettings(); });
+        Toggle("Web image previews", Data.WebPreviews, on =>
+        {
+            Data.WebPreviews = on;
+            RefreshArtwork();
+        }, "Contact image hosts to preview links and GIFs. Imported links need your approval.");
         var startup = Toggle("Start with Windows", false, null, "Open Presence Studio when you sign in.");
         startup.IsEnabled = false;
         dialog.Opened += (_, _) =>
@@ -98,15 +117,30 @@ public sealed partial class MainPage
             if (!on) restoring?.Cancel();
         }, "Restore the last shared activity on launch. Clear it to stop resuming.");
         Action? unsubscribe = null;
+        bool manageInstall = false;
         string version = WindowsRelease.Version.ToString(3);
         if (WindowsRelease.Portable)
         {
-            Toggle("Check for updates automatically", Data.AutomaticUpdates, on =>
+            var install = new Button { Content = UserInstall.Installed ? "Uninstall Presence Studio" : "Install for me" };
+            install.Click += (_, _) => { manageInstall = true; dialog.Hide(); };
+            panel.Children.Add(install);
+            Toggle(UserInstall.Installed ? "Install updates on Quit" : "Check for updates automatically", Data.AutomaticUpdates, on =>
             {
                 Data.AutomaticUpdates = on;
-                if (!on) scheduledCheck?.Cancel();
+                if (!on)
+                {
+                    scheduledCheck?.Cancel();
+                    if (prepared != null)
+                    {
+                        DiscardPrepared();
+                        updateStatus = "Automatic updates are off.";
+                        UpdateChanged?.Invoke();
+                    }
+                }
                 else _ = UpdateAsync(automatic: true);
-            }, "Check GitHub at launch and every six hours. You choose when to restart.");
+            }, UserInstall.Installed
+                ? "Download from GitHub automatically. Updates wait until you quit, even when you close to the tray."
+                : "Check GitHub at launch and every six hours. You choose when to restart.");
             unsubscribe = AddUpdateControls(panel);
         }
         else version += " development";
@@ -126,7 +160,7 @@ public sealed partial class MainPage
         void SizeSettings(XamlRoot root, XamlRootChangedEventArgs? _) =>
             viewport.MaxHeight = Math.Max(96, root.Size.Height - 224);
         AutomationProperties.SetAutomationId(viewport, "SettingsScroll");
-        if (ReferenceEquals(sender, UpdateIndicator))
+        if (showUpdates)
             dialog.Opened += (_, _) => viewport.ChangeView(null, viewport.ScrollableHeight, null, true);
         var root = XamlRoot;
         SizeSettings(root, null);
@@ -136,6 +170,43 @@ public sealed partial class MainPage
         try { result = await dialog.ShowAsync(); }
         finally { root.Changed -= SizeSettings; unsubscribe?.Invoke(); }
         Save();
-        if (result == ContentDialogResult.Secondary) Host.Quit();
+        if (manageInstall) await ManageInstallationAsync();
+        else if (result == ContentDialogResult.Secondary) Host.Quit();
+    }
+
+    internal async Task<bool> ManageInstallationAsync(bool firstRun = false)
+    {
+        if (!WindowsRelease.Portable || quitting || busy || clearing) return false;
+        bool remove = UserInstall.Installed;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot, RequestedTheme = (ElementTheme)Data.Theme,
+            Title = remove ? "Uninstall Presence Studio?" : firstRun ? "How would you like to run Presence Studio?" : "Install Presence Studio?",
+            PrimaryButtonText = remove ? "Uninstall" : firstRun ? "Install for me" : "Install and restart",
+            CloseButtonText = firstRun ? "Run standalone" : "Cancel",
+            Content = remove
+                ? "This will quit the app and remove the installed copy and Start menu shortcut. Your profiles, settings and original download will stay on this PC."
+                : $"Install for your Windows account and open from Start. GitHub updates download automatically and install when you quit.\n\n{UserInstall.Folder}\n\n" +
+                  (firstRun ? "Standalone runs from this file. You can install later in Settings."
+                            : "The app will restart. This ends your current Discord connection.")
+        };
+        var result = await dialog.ShowAsync();
+        if (quitting) return true;
+        if (firstRun)
+        {
+            Data.InstallChoiceMade = true;
+            ScheduleSave();
+            if (!Save()) return false;
+        }
+        if (result != ContentDialogResult.Primary) return false;
+        if (!Save()) return false;
+        if (updateTask is { IsCompleted: false })
+        {
+            scheduledCheck?.Cancel();
+            await updateTask;
+            if (quitting) return true;
+        }
+        DiscardPrepared();
+        return await Host.ChangeInstallationAsync(remove);
     }
 }

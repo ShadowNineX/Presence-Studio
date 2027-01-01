@@ -122,7 +122,10 @@ public sealed partial class MainPage
             var picker = new FileOpenPicker();
             picker.FileTypeFilter.Add(".json");
             WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(Host));
-            if (await picker.PickSingleFileAsync() is { } file) Add(LibraryStore.Import(file.Path));
+            if (await picker.PickSingleFileAsync() is not { } file) return;
+            Data.Add(LibraryStore.Import(file.Path), imported: true);
+            ChangedProfile();
+            if (ReviewImages.Visibility == Visibility.Visible) await AskAboutArtworkAsync();
         }
         catch (Exception) { Warn("Couldn’t import the file. Choose a JSON profile exported from Presence Studio."); }
     }

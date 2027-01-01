@@ -5,9 +5,11 @@ namespace PresenceStudio;
 internal sealed class Tray : IDisposable
 {
     private const uint CallbackMessage = 0x8000 + 43;
+    private const uint TimeChanged = 0x001E; // WM_TIMECHANGE
     private readonly uint taskbarCreated = RegisterWindowMessage("TaskbarCreated");
     private readonly SubclassProc callback;
     private readonly MainWindow host;
+    private TrayMenu? menu;
     private IconData data;
     private bool disposed;
     internal bool Available { get; private set; }
@@ -16,6 +18,7 @@ internal sealed class Tray : IDisposable
     {
         host = owner;
         callback = Procedure;
+        if (PortableUpdateWorker.Probing || UserInstall.RemovalRequested) return;
         data = new()
         {
             Size = (uint)Marshal.SizeOf<IconData>(),
@@ -29,6 +32,7 @@ internal sealed class Tray : IDisposable
 
     private nint Procedure(nint hwnd, uint message, nuint w, nint l, nuint id, nuint context)
     {
+        if (!disposed && message == TimeChanged) TimeZoneInfo.ClearCachedData();
         if (!disposed && message == taskbarCreated)
         {
             Available = Shell_NotifyIcon(0, ref data);
@@ -48,28 +52,15 @@ internal sealed class Tray : IDisposable
     private void Menu()
     {
         if (disposed || !GetCursorPos(out var point)) return;
-        nint menu = CreatePopupMenu();
-        if (menu == 0) return;
-        try
-        {
-            AppendMenu(menu, 0, 1, "Open Presence Studio");
-            AppendMenu(menu, host.HasActivity ? 0u : 1u, 2, "Clear presence");
-            AppendMenu(menu, 0x800, 0, "");
-            AppendMenu(menu, 0, 3, "Quit");
-            SetForegroundWindow(data.Window);
-            uint command = TrackPopupMenu(menu, 0x102, point.X, point.Y, 0, data.Window, 0);
-            PostMessage(data.Window, 0, 0, 0);
-            if (command == 1) host.Restore();
-            if (command == 2) host.ClearFromTray();
-            if (command == 3) host.Quit();
-        }
-        finally { DestroyMenu(menu); }
+        menu ??= new TrayMenu(host);
+        menu.Show(point.X, point.Y);
     }
 
     public void Dispose()
     {
         if (disposed) return;
         disposed = true;
+        menu?.Dispose();
         if (Available) Shell_NotifyIcon(2, ref data);
         Available = false;
         RemoveWindowSubclass(data.Window, callback, 1);
@@ -103,11 +94,6 @@ internal sealed class Tray : IDisposable
     [DllImport("user32", CharSet = CharSet.Unicode)] private static extern uint RegisterWindowMessage(string name);
     [DllImport("user32", CharSet = CharSet.Unicode)] private static extern nint LoadImage(nint h, string file, uint type, int x, int y, uint flags);
     [DllImport("user32")] private static extern bool DestroyIcon(nint icon);
-    [DllImport("user32")] private static extern nint CreatePopupMenu();
-    [DllImport("user32")] private static extern bool DestroyMenu(nint menu);
-    [DllImport("user32", CharSet = CharSet.Unicode)] private static extern bool AppendMenu(nint menu, uint flags, nuint id, string label);
-    [DllImport("user32")] private static extern uint TrackPopupMenu(nint menu, uint flags, int x, int y, int reserved, nint window, nint rect);
     [DllImport("user32")] private static extern bool GetCursorPos(out Point point);
     [DllImport("user32")] internal static extern bool SetForegroundWindow(nint window);
-    [DllImport("user32", CharSet = CharSet.Unicode)] private static extern bool PostMessage(nint hwnd, uint msg, nuint w, nint l);
 }

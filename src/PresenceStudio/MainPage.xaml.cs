@@ -19,6 +19,7 @@ public sealed partial class MainPage : Page
     private string? validationError;
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? restoring;
+    private long retryClockAt;
     private readonly UIElement[] panels;
     private bool stacked;
     private double textScale = 1;
@@ -29,9 +30,12 @@ public sealed partial class MainPage : Page
     public MainPage()
     {
         InitializeComponent();
+        largeArtwork = new(LargePreview, Art, PreviewResult);
+        smallArtwork = new(SmallPreview, SmallIcon, PreviewResult);
         panels = [ActivityPanel, ImagesPanel, ButtonsPanel, TimingPanel];
         foreach (var panel in panels)
             panel.Transitions = new TransitionCollection { new EntranceThemeTransition { FromVerticalOffset = 10 } };
+        if (PortableUpdateWorker.Probing || UserInstall.RemovalRequested) return;
         try
         {
             Data = store.Load(out var warning);
@@ -46,13 +50,30 @@ public sealed partial class MainPage : Page
         Monitor.SizeChanged += (_, _) => PlaceActions();
         Scroller.SizeChanged += (_, _) => PlaceActions();
         saveTimer.Tick += (_, _) => Save();
-        pulse.Tick += (_, _) =>
-        {
-            if (Host.AppWindow.IsVisible && (Active || Data.Current.Clock is ClockMode.Elapsed or ClockMode.Countdown))
-                RefreshStatus();
-        };
+        pulse.Tick += OnPulse;
         pulse.Start();
         _ = WatchReleasesAsync(lifetime.Token);
+    }
+
+    private async void OnPulse(object? sender, object e)
+    {
+        if (quitting) return;
+        // This runs in the tray too. Discord advances the timer on its own
+        // between midnight, offset changes and the first tick after sleep.
+        if (!busy && !clearing && session.LocalTimeRefreshDue && Environment.TickCount64 >= retryClockAt)
+        {
+            busy = true;
+            RefreshStatus();
+            try { await session.RefreshLocalTimeAsync(lifetime.Token); }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException or OperationCanceledException)
+            {
+                retryClockAt = Environment.TickCount64 + 30_000;
+            }
+            finally { busy = false; }
+        }
+        if (!quitting && Host.AppWindow.IsVisible &&
+            (Active || Data.Current.Clock is ClockMode.Elapsed or ClockMode.Countdown or ClockMode.LocalTime))
+            RefreshStatus();
     }
 
     private void LayoutChanged(object sender, SizeChangedEventArgs e)
@@ -187,7 +208,7 @@ public sealed partial class MainPage : Page
         };
         if (validationError != null && validationError == Notice.Message)
         {
-            try { Data.Current.Compose(DateTimeOffset.UtcNow); validationError = null; }
+            try { Data.Current.Compose(DateTimeOffset.Now); validationError = null; }
             catch (ArgumentException ex) { validationError = ex.Message; }
             Notice.IsOpen = validationError == Notice.Message;
         }
@@ -253,6 +274,9 @@ public sealed partial class MainPage : Page
         var p = Data.Current;
         DatesPanel.Visibility = Visible(p.Clock == ClockMode.Custom);
         DurationPanel.Visibility = Visible(p.Clock == ClockMode.Countdown);
+        TimerHint.Text = p.Clock == ClockMode.LocalTime
+            ? "Discord’s elapsed timer shows your local 24-hour time. It resets at midnight, even in the tray."
+            : "Timers are unavailable for Competing. Clear and reapply to restart a timer.";
         PreviewType.Text = p.Type switch
         {
             ActivityType.Playing => "Playing a game", ActivityType.Listening => "Listening to",
@@ -287,6 +311,7 @@ public sealed partial class MainPage : Page
         ToolTipService.SetToolTip(ArtFrame, string.IsNullOrWhiteSpace(p.LargeText) ? p.Large : p.LargeText);
         ToolTipService.SetToolTip(SmallArt, string.IsNullOrWhiteSpace(p.SmallText) ? p.Small : p.SmallText);
         SmallArt.Visibility = Visible(!string.IsNullOrWhiteSpace(p.Small));
+        RefreshArtwork();
         Caption1.Text = p.Label1.Trim();
         Caption2.Text = p.Label2.Trim();
         ToolTipService.SetToolTip(PreviewButton1, p.Link1);
@@ -325,6 +350,7 @@ public sealed partial class MainPage : Page
         string timer = p.Clock switch
         {
             ClockMode.Elapsed => Format(elapsed) + " elapsed",
+            ClockMode.LocalTime => DateTimeOffset.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + " local time",
             ClockMode.Countdown when int.TryParse(p.Minutes, out int m) && m is > 0 and <= 10080 =>
                 Format(TimeSpan.FromMinutes(m) - elapsed) + " left",
             ClockMode.Custom => string.Join(" – ", new[] { p.Start.Trim(), p.End.Trim() }.Where(v => v.Length > 0)),
@@ -437,10 +463,13 @@ public sealed partial class MainPage : Page
     internal async Task ShutdownAsync()
     {
         quitting = true;
+        largeArtwork.Show(null);
+        smallArtwork.Show(null);
         pulse.Stop();
         saveTimer.Stop();
         lifetime.Cancel();
         if (updateTask != null) await updateTask;
+        await ApplyOnQuitAsync();
         try { await session.DisposeAsync(); }
         catch (Exception ex) when (ex is IOException or OperationCanceledException or TimeoutException) { }
         lifetime.Dispose();

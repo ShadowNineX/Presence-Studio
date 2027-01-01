@@ -78,7 +78,7 @@
                         </Expander>
                     </StackPanel>
                     <StackPanel x:Name="ImagesPanel" Spacing="15" Visibility="Collapsed">
-                        <TextBlock Style="{StaticResource Hint}" Text="Use an uploaded Discord asset key or a direct image URL. The preview uses local icons so opening a profile never contacts an image host."/>
+                        <TextBlock Style="{StaticResource Hint}" Text="Paste a direct image or GIF link to preview it. Discord asset keys use a placeholder here."/>
                         <TextBox x:Name="EditLarge" Header="Large image" PlaceholderText="Asset key or https://…" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Large image"/>
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBox x:Name="EditLargeText" Header="Large hover text" PlaceholderText="Optional" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Large hover text"/><TextBox Grid.Column="1" x:Name="EditLargeUrl" Header="Large image link" PlaceholderText="https://…" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Large image link"/></Grid>
                         <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,6"/>
@@ -93,14 +93,17 @@
                         <TextBox x:Name="EditLink2" Header="Button 2 URL" PlaceholderText="https://…" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Button 2 URL"/>
                     </StackPanel>
                     <StackPanel x:Name="TimingPanel" Spacing="16" Visibility="Collapsed">
-                        <ComboBox x:Name="Clock" Header="Timer" HorizontalAlignment="Stretch" SelectionChanged="Edited"><x:String>Off</x:String><x:String>Elapsed since applying</x:String><x:String>Countdown</x:String><x:String>Custom dates</x:String></ComboBox>
+                        <ComboBox x:Name="Clock" Header="Timer" HorizontalAlignment="Stretch" SelectionChanged="Edited">
+                            <x:String>Off</x:String><x:String>Elapsed since applying</x:String><x:String>Countdown</x:String>
+                            <x:String>Custom dates</x:String><x:String>Local time</x:String>
+                        </ComboBox>
                         <StackPanel x:Name="DurationPanel"><TextBox x:Name="EditMinutes" Header="Duration in minutes" PlaceholderText="45" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Duration in minutes"/></StackPanel>
                         <StackPanel x:Name="DatesPanel" Spacing="10">
                             <TextBlock Style="{StaticResource Hint}" Text="Use local 24-hour time. Either date can be left blank."/>
                             <TextBox x:Name="EditStart" Header="Start time" PlaceholderText="YYYY-MM-DD HH:mm" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Start time"/>
                             <TextBox x:Name="EditEnd" Header="End time" PlaceholderText="YYYY-MM-DD HH:mm" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="End time"/>
                         </StackPanel>
-                        <TextBlock Style="{StaticResource Hint}" Text="Timers are unavailable for Competing. Clear and reapply to restart a timer."/>
+                        <TextBlock x:Name="TimerHint" Style="{StaticResource Hint}"/>
                         <TextBlock Text="Party" Margin="0,10,0,-6" Style="{StaticResource SubtitleTextBlockStyle}"/>
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBox x:Name="EditSize" Header="Current size" PlaceholderText="1" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Current size"/><TextBox Grid.Column="1" x:Name="EditCapacity" Header="Capacity" PlaceholderText="4" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Capacity"/></Grid>
                         <TextBlock Style="{StaticResource Hint}" Text="Party sizes require Playing. Leave both blank to hide the party."/>
@@ -121,10 +124,16 @@
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <Grid Width="70" Height="70" VerticalAlignment="Top">
                                             <Border x:Name="ArtFrame" Background="{ThemeResource SystemControlBackgroundBaseLowBrush}" CornerRadius="14">
-                                                <FontIcon x:Name="Art" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="32" Glyph="&#xE7FC;"/>
+                                                <Grid>
+                                                    <FontIcon x:Name="Art" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="32" Glyph="&#xE7FC;"/>
+                                                    <Image x:Name="LargePreview" Stretch="UniformToFill" AutomationProperties.Name="Large image preview"/>
+                                                </Grid>
                                             </Border>
                                             <Border x:Name="SmallArt" Background="{ThemeResource AccentFillColorDefaultBrush}" Width="26" Height="26" Margin="0,0,-4,-4" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="13" BorderBrush="{ThemeResource SolidBackgroundFillColorQuarternaryBrush}" BorderThickness="3">
-                                                <FontIcon FontSize="12" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" Glyph="&#xEB9F;"/>
+                                                <Grid>
+                                                    <FontIcon x:Name="SmallIcon" FontSize="12" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" Glyph="&#xEB9F;"/>
+                                                    <Image x:Name="SmallPreview" Stretch="UniformToFill" AutomationProperties.Name="Small image preview"/>
+                                                </Grid>
                                             </Border>
                                         </Grid>
                                         <StackPanel Grid.Column="1" Spacing="2">
@@ -134,6 +143,8 @@
                                             <TextBlock x:Name="PreviewTimer" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontWeight="SemiBold"/>
                                         </StackPanel>
                                     </Grid>
+                                    <Button x:Name="ReviewImages" Content="Review imported images" Click="ReviewArtwork" Visibility="Collapsed"/>
+                                    <Button x:Name="RetryImages" Content="Retry image preview" Click="RetryArtwork" Visibility="Collapsed"/>
                                     <Border x:Name="PreviewButton1" Background="{ThemeResource ControlFillColorTertiaryBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="6"><TextBlock x:Name="Caption1" TextAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/></Border>
                                     <Border x:Name="PreviewButton2" Background="{ThemeResource ControlFillColorTertiaryBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="6"><TextBlock x:Name="Caption2" TextAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/></Border>
                                 </StackPanel>

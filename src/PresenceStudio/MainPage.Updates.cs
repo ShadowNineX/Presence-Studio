@@ -12,6 +12,28 @@ public sealed partial class MainPage
     private Task? updateTask;
     private CancellationTokenSource? scheduledCheck;
     private Release? available;
+    private (Release Release, string Folder)? prepared;
+
+    private void DiscardPrepared()
+    {
+        if (prepared is not { } package) return;
+        prepared = null;
+        PortableUpdateWorker.DiscardStagingDirectory(package.Folder);
+    }
+
+    private async Task ApplyOnQuitAsync()
+    {
+        if (prepared is not { } package) return;
+        try
+        {
+            if (!UserInstall.Installed || !Data.AutomaticUpdates || package.Release != available) return;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            await PortableUpdateWorker.StartAsync(package.Folder, package.Release.Digest, timeout.Token, onQuit: true);
+            prepared = null;
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+        finally { DiscardPrepared(); }
+    }
     private string updateStatus = PortableUpdateWorker.Recovered
         ? "The update didn’t start. Your previous version was restored."
         : "Updates come only from ShadowNineX/Presence-Studio on GitHub.";
@@ -54,9 +76,12 @@ public sealed partial class MainPage
             // Revalidate the release before downloading. If it changed, let the user
             // review the new version before committing to a restart.
             available = await WindowsRelease.LatestAsync(check.Token);
+            check.Token.ThrowIfCancellationRequested();
+            if (prepared?.Release != available) DiscardPrepared();
             if (available == null) { updateStatus = "You’re up to date."; return; }
             var version = available.Version.ToString(3);
-            if (requested != available)
+            bool onQuit = requested == null && UserInstall.Installed && Data.AutomaticUpdates;
+            if (!onQuit && requested != available)
             {
                 updateStatus = $"Version {version} is available. Restarting ends your current Discord connection.";
                 return;
@@ -68,8 +93,21 @@ public sealed partial class MainPage
                 updateStatus = $"Downloading {version} · {percent}%";
                 UpdateChanged?.Invoke();
             });
-            staged = await WindowsRelease.DownloadAsync(available, progress, check.Token);
+            if (prepared is { } ready)
+            {
+                staged = ready.Folder;
+                prepared = null;
+            }
+            else staged = await WindowsRelease.DownloadAsync(available, progress, check.Token);
             check.Token.ThrowIfCancellationRequested();
+            if (onQuit)
+            {
+                if (!Data.AutomaticUpdates) { updateStatus = "Automatic updates are off."; return; }
+                prepared = (available, staged);
+                staged = null;
+                updateStatus = $"Version {version} is ready. Choose Quit to install it without reopening the app.";
+                return;
+            }
             updateStatus = "Preparing to restart…";
             UpdateChanged?.Invoke();
             await Host.RestartForUpdateAsync(staged, available.Digest, check.Token);
@@ -79,6 +117,7 @@ public sealed partial class MainPage
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             available = null;
+            DiscardPrepared();
             updateStatus = "No public release found. Try again later.";
         }
         catch (Exception ex)

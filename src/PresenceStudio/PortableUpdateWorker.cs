@@ -14,12 +14,15 @@ internal static class PortableUpdateWorker
     private const string WorkerFileName = "PresenceStudio.UpdateWorker.exe";
     private const string BackupFileName = "PresenceStudio.Previous.exe";
     private const string ApplyArgument = "--studio-apply-update";
+    private const string OnQuitArgument = "--studio-update-on-quit";
+    private const string CheckArgument = "--studio-check-on-quit";
     private const string ReadyArgument = "--studio-update-ready";
     private const string RecoveredArgument = "--studio-update-recovered";
     private static readonly TimeSpan RestartTimeout = TimeSpan.FromSeconds(90);
 
     internal static bool Recovered => Environment.GetCommandLineArgs().ElementAtOrDefault(1) == RecoveredArgument;
     internal static bool Updated => Environment.GetCommandLineArgs().ElementAtOrDefault(1) == ReadyArgument;
+    internal static bool Probing => Environment.GetCommandLineArgs().ElementAtOrDefault(1) == CheckArgument;
 
     internal static string CreateStagingDirectory(string installedExecutable)
     {
@@ -47,7 +50,8 @@ internal static class PortableUpdateWorker
         }
     }
 
-    internal static async Task StartAsync(string stagingDirectory, string expectedSha256, CancellationToken cancellationToken)
+    internal static async Task StartAsync(string stagingDirectory, string expectedSha256, CancellationToken cancellationToken,
+        bool onQuit = false)
     {
         string executable = Environment.ProcessPath ?? throw new InvalidOperationException("Presence Studio cannot locate its executable.");
         var id = ValidateStagingDirectory(stagingDirectory, executable);
@@ -59,7 +63,7 @@ internal static class PortableUpdateWorker
         string worker = Path.Combine(stagingDirectory, WorkerFileName);
         File.Copy(executable, worker);
 
-        using var process = Process.Start(StartInfo(worker, ApplyArgument,
+        using var process = Process.Start(StartInfo(worker, onQuit ? OnQuitArgument : ApplyArgument,
             Format(parent.Id), Format(StartTicks(parent)), expectedSha256))!;
         if (!await WaitForSignalAsync(pinned, process, cancellationToken))
         {
@@ -73,15 +77,28 @@ internal static class PortableUpdateWorker
     internal static async Task<bool> TryHandleLaunchAsync()
     {
         var args = Environment.GetCommandLineArgs();
-        if (args.ElementAtOrDefault(1) != ApplyArgument) return false;
+        if (args.ElementAtOrDefault(1) is not (ApplyArgument or OnQuitArgument or CheckArgument)) return false;
 
         try
         {
-            if (args is [_, ApplyArgument, var pid, var ticks, var digest] &&
+            // Validate that the new WinUI runtime can start, without activating
+            // the editor, tray, or saved Discord activity after an explicit Quit.
+            if (args is [_, CheckArgument, var stage, var workerPid, var workerTicks] &&
+                Guid.TryParseExact(stage, "N", out var id) && Environment.ProcessPath is { } exe &&
+                TryReadProcess(workerPid, workerTicks, out int workerId, out long workerStart))
+            {
+                // Load the shipped editor resources too, before retiring the backup.
+                var testWindow = new MainWindow();
+                using var ready = EventWaitHandle.OpenExisting(EventName(id, "ready"));
+                ready.Set();
+                await CleanUpWorkerAsync(GetStagingDirectory(exe, id), workerId, workerStart);
+                testWindow.Close();
+            }
+            else if (args is [_, ApplyArgument or OnQuitArgument, var pid, var ticks, var digest] &&
                 TryReadProcess(pid, ticks, out int parentId, out long parentStart) &&
                 digest.Length == 64 && digest.All(char.IsAsciiHexDigit))
             {
-                await ApplyAsync(parentId, parentStart, digest);
+                await ApplyAsync(parentId, parentStart, digest, args[1] == OnQuitArgument);
             }
         }
         catch (Exception exception)
@@ -120,7 +137,7 @@ internal static class PortableUpdateWorker
         }
     }
 
-    private static async Task ApplyAsync(int parentId, long parentStart, string expectedSha256)
+    private static async Task ApplyAsync(int parentId, long parentStart, string expectedSha256, bool onQuit)
     {
         if (Environment.ProcessPath is not { } worker || Path.GetFileName(worker) != WorkerFileName ||
             Path.GetDirectoryName(worker) is not { } directory) return;
@@ -139,10 +156,10 @@ internal static class PortableUpdateWorker
         if (!await WaitForSignalAsync(proceed, parent, CancellationToken.None)) return;
         using var exitTimeout = new CancellationTokenSource(RestartTimeout);
         await parent.WaitForExitStatusAsync(exitTimeout.Token);
-        await ReplaceAndRestartAsync(directory, executable, id, expectedSha256);
+        await ReplaceAndRestartAsync(directory, executable, id, expectedSha256, onQuit);
     }
 
-    private static async Task ReplaceAndRestartAsync(string directory, string executable, Guid id, string expectedSha256)
+    private static async Task ReplaceAndRestartAsync(string directory, string executable, Guid id, string expectedSha256, bool onQuit)
     {
         string package = Path.Combine(directory, PackageFileName);
         string backup = Path.Combine(directory, BackupFileName);
@@ -168,7 +185,7 @@ internal static class PortableUpdateWorker
             replacementAttempted = true;
             File.Replace(package, executable, backup);
             using var ready = new EventWaitHandle(false, EventResetMode.ManualReset, EventName(id, "ready"));
-            using var updated = Process.Start(StartInfo(executable, ReadyArgument, id.ToString("N"),
+            using var updated = Process.Start(StartInfo(executable, onQuit ? CheckArgument : ReadyArgument, id.ToString("N"),
                 Format(worker.Id), Format(StartTicks(worker))))!;
             if (!await WaitForSignalAsync(ready, updated, CancellationToken.None))
             {
@@ -179,7 +196,7 @@ internal static class PortableUpdateWorker
         catch (Exception exception)
         {
             Debug.WriteLine(exception);
-            await RecoverAsync(executable, backup, replacementAttempted, id, worker);
+            await RecoverAsync(executable, backup, replacementAttempted, id, worker, onQuit);
             return;
         }
 
@@ -188,7 +205,7 @@ internal static class PortableUpdateWorker
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Debug.WriteLine(exception); }
     }
 
-    private static async Task RecoverAsync(string executable, string backup, bool replacementAttempted, Guid id, Process worker)
+    private static async Task RecoverAsync(string executable, string backup, bool replacementAttempted, Guid id, Process worker, bool onQuit)
     {
         try
         {
@@ -197,8 +214,10 @@ internal static class PortableUpdateWorker
                 await RestorePreviousExecutableAsync(backup, executable);
             }
 
-            Process.StartAndForget(StartInfo(executable, RecoveredArgument, id.ToString("N"),
+            using var ready = onQuit ? new EventWaitHandle(false, EventResetMode.ManualReset, EventName(id, "ready")) : null;
+            using var restored = Process.Start(StartInfo(executable, onQuit ? CheckArgument : RecoveredArgument, id.ToString("N"),
                 Format(worker.Id), Format(StartTicks(worker))));
+            if (ready != null && restored != null) await WaitForSignalAsync(ready, restored, CancellationToken.None);
         }
         catch (Exception recoveryError)
         {
