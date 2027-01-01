@@ -1,0 +1,145 @@
+<Page x:Class="PresenceStudio.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid x:Name="Body" SizeChanged="LayoutChanged">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+        <Grid Padding="32,10,32,18" ColumnSpacing="10" x:Name="Toolbar">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <ComboBox x:Name="Profiles" AutomationProperties.Name="Profile" MinWidth="170" MaxWidth="300" SelectionChanged="SwitchProfile"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+                <Button Style="{StaticResource Tool}" ToolTipService.ToolTip="New profile" AutomationProperties.Name="New profile" Click="NewProfile"><FontIcon Glyph="&#xE710;" FontSize="16"/></Button>
+                <Button Style="{StaticResource Tool}" ToolTipService.ToolTip="Profile options" AutomationProperties.Name="Profile options">
+                    <FontIcon Glyph="&#xE712;" FontSize="16"/>
+                    <Button.Flyout>
+                        <MenuFlyout>
+                            <MenuFlyoutItem Text="Rename profile…" Click="RenameProfile"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8AC;" FontSize="16"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Duplicate profile" Click="DuplicateProfile"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" FontSize="16"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Import profile…" Click="ImportProfile"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B5;" FontSize="16"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Export profile…" Click="ExportProfile"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xEDE1;" FontSize="16"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Delete profile…" Click="DeleteProfile"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" FontSize="16"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Spacing="12" Orientation="Horizontal">
+                <TextBlock x:Name="Saved" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                <Button Style="{StaticResource Tool}" ToolTipService.ToolTip="Settings" AutomationProperties.Name="Settings" Click="ShowSettings"><FontIcon Glyph="&#xE713;" FontSize="16"/></Button>
+            </StackPanel>
+        </Grid>
+        <InfoBar Grid.Row="1" x:Name="Notice" Margin="24,0,24,12" Severity="Error"/>
+        <ScrollViewer Grid.Row="2" x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid x:Name="Workspace" MaxWidth="1350" HorizontalAlignment="Stretch">
+                <Grid.ColumnDefinitions><ColumnDefinition x:Name="Left" Width="3*"/><ColumnDefinition x:Name="Right" Width="2*"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <StackPanel x:Name="Form" Padding="32,10,34,32" Spacing="18">
+                    <TextBlock Text="Edit presence" Style="{StaticResource TitleTextBlockStyle}"/>
+                    <SelectorBar x:Name="Tabs" Margin="-12,-10,0,-6" SelectionChanged="TabChanged">
+                        <SelectorBarItem Text="Activity" IsSelected="True"/>
+                        <SelectorBarItem Text="Images"/>
+                        <SelectorBarItem Text="Buttons"/>
+                        <SelectorBarItem Text="Time &amp; party"/>
+                    </SelectorBar>
+                    <ComboBox x:Name="CompactTabs" AutomationProperties.Name="Edit section" Visibility="Collapsed" SelectedIndex="0" SelectionChanged="CompactChanged" HorizontalAlignment="Stretch">
+                        <x:String>Activity</x:String><x:String>Images</x:String><x:String>Buttons</x:String><x:String>Time &amp; party</x:String>
+                    </ComboBox>
+                    <StackPanel x:Name="ActivityPanel" Spacing="16">
+                        <StackPanel Spacing="4">
+                            <TextBox x:Name="EditApplicationId" Header="Discord Application ID" PlaceholderText="Paste your Application ID" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Discord Application ID"/>
+                            <HyperlinkButton Content="Get an ID from the Developer Portal" Margin="-10,-2,0,-6" Foreground="{ThemeResource Signal}" NavigateUri="https://discord.com/developers/applications"/>
+                        </StackPanel>
+                        <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><ComboBox x:Name="Kind" Header="Activity type" HorizontalAlignment="Stretch" SelectionChanged="Edited"><x:String>Playing</x:String><x:String>Listening</x:String><x:String>Watching</x:String><x:String>Competing</x:String></ComboBox><ComboBox Grid.Column="1" x:Name="Display" Header="Show in member list" HorizontalAlignment="Stretch" SelectionChanged="Edited"><x:String>Name</x:String><x:String>State</x:String><x:String>Details</x:String></ComboBox></Grid>
+                        <TextBox x:Name="EditName" Header="Activity name" PlaceholderText="Use the Discord application name" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Activity name"/>
+                        <TextBox x:Name="EditDetails" Header="Details" PlaceholderText="What are you doing?" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Details"/>
+                        <TextBox x:Name="EditState" Header="State" PlaceholderText="Add a second line" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="State"/>
+                        <Expander x:Name="Links" Header="Text links" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <StackPanel Spacing="14">
+                                <TextBox x:Name="EditDetailsUrl" Header="Details link" PlaceholderText="https://…" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Details link"/>
+                                <TextBox x:Name="EditStateUrl" Header="State link" PlaceholderText="https://…" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="State link"/>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                    <StackPanel x:Name="ImagesPanel" Spacing="15" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource Hint}" Text="Use an uploaded Discord asset key or a direct image URL. The preview uses local icons so opening a profile never contacts an image host."/>
+                        <TextBox x:Name="EditLarge" Header="Large image" PlaceholderText="Asset key or https://…" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Large image"/>
+                        <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBox x:Name="EditLargeText" Header="Large hover text" PlaceholderText="Optional" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Large hover text"/><TextBox Grid.Column="1" x:Name="EditLargeUrl" Header="Large image link" PlaceholderText="https://…" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Large image link"/></Grid>
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,6"/>
+                        <TextBox x:Name="EditSmall" Header="Small image" PlaceholderText="Asset key or https://…" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Small image"/>
+                        <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBox x:Name="EditSmallText" Header="Small hover text" PlaceholderText="Optional" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Small hover text"/><TextBox Grid.Column="1" x:Name="EditSmallUrl" Header="Small image link" PlaceholderText="https://…" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Small image link"/></Grid>
+                    </StackPanel>
+                    <StackPanel x:Name="ButtonsPanel" Spacing="16" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource Hint}" Text="Add up to two links. Discord shows these buttons to other people viewing your profile."/>
+                        <TextBox x:Name="EditLabel1" Header="Button 1 label" PlaceholderText="Visit my site" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Button 1 label"/>
+                        <TextBox x:Name="EditLink1" Header="Button 1 URL" PlaceholderText="https://…" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Button 1 URL"/>
+                        <TextBox x:Name="EditLabel2" Header="Button 2 label" PlaceholderText="Join the community" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Button 2 label"/>
+                        <TextBox x:Name="EditLink2" Header="Button 2 URL" PlaceholderText="https://…" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Button 2 URL"/>
+                    </StackPanel>
+                    <StackPanel x:Name="TimingPanel" Spacing="16" Visibility="Collapsed">
+                        <ComboBox x:Name="Clock" Header="Timer" HorizontalAlignment="Stretch" SelectionChanged="Edited"><x:String>Off</x:String><x:String>Elapsed since applying</x:String><x:String>Countdown</x:String><x:String>Custom dates</x:String></ComboBox>
+                        <StackPanel x:Name="DurationPanel"><TextBox x:Name="EditMinutes" Header="Duration in minutes" PlaceholderText="45" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Duration in minutes"/></StackPanel>
+                        <StackPanel x:Name="DatesPanel" Spacing="10">
+                            <TextBlock Style="{StaticResource Hint}" Text="Use local 24-hour time. Either date can be left blank."/>
+                            <TextBox x:Name="EditStart" Header="Start time" PlaceholderText="YYYY-MM-DD HH:mm" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Start time"/>
+                            <TextBox x:Name="EditEnd" Header="End time" PlaceholderText="YYYY-MM-DD HH:mm" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="End time"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Hint}" Text="Timers are unavailable for Competing. Clear and reapply to restart a timer."/>
+                        <TextBlock Text="Party" Margin="0,10,0,-6" Style="{StaticResource SubtitleTextBlockStyle}"/>
+                        <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBox x:Name="EditSize" Header="Current size" PlaceholderText="1" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Current size"/><TextBox Grid.Column="1" x:Name="EditCapacity" Header="Capacity" PlaceholderText="4" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Capacity"/></Grid>
+                        <TextBlock Style="{StaticResource Hint}" Text="Party sizes require Playing. Leave both blank to hide the party."/>
+                    </StackPanel>
+                </StackPanel>
+                <Border Grid.Column="1" x:Name="Monitor" Background="{ThemeResource Pane}" CornerRadius="16" Padding="24" Margin="0,6,30,30" VerticalAlignment="Top">
+                    <StackPanel Spacing="18">
+                        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="Preview" Style="{StaticResource SubtitleTextBlockStyle}"/>
+                            <TextBlock Grid.Column="1" Text="Draft" x:Name="DraftState" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Border Background="{ThemeResource Surface}" CornerRadius="12">
+                            <StackPanel>
+                                <Image Source="Assets/Dusk.svg" Stretch="Uniform" HorizontalAlignment="Stretch" AutomationProperties.AccessibilityView="Raw"/>
+                                <StackPanel Spacing="10" Padding="18,16,18,20">
+                                    <TextBlock x:Name="PreviewType" FontWeight="SemiBold" Foreground="{ThemeResource Muted}" FontSize="13"/>
+                                    <Grid ColumnSpacing="15">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <Grid Width="70" Height="70" VerticalAlignment="Top">
+                                            <Border Background="#243848" CornerRadius="14">
+                                                <FontIcon x:Name="Art" Foreground="#8DE8D9" FontSize="32" Glyph="&#xE7FC;"/>
+                                            </Border>
+                                            <Border x:Name="SmallArt" Background="#315B65" Width="26" Height="26" Margin="0,0,-4,-4" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="13" BorderBrush="{ThemeResource Surface}" BorderThickness="3">
+                                                <FontIcon FontSize="12" Foreground="White" Glyph="&#xEB9F;"/>
+                                            </Border>
+                                        </Grid>
+                                        <StackPanel Grid.Column="1" Spacing="2">
+                                            <TextBlock x:Name="PreviewName" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock x:Name="PreviewDetails" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock x:Name="PreviewState" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock x:Name="PreviewTimer" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource Signal}" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border x:Name="PreviewButton1" Background="{ThemeResource ControlFillColorDefaultBrush}" CornerRadius="6" Padding="6"><TextBlock x:Name="Caption1" TextAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/></Border>
+                                    <Border x:Name="PreviewButton2" Background="{ThemeResource ControlFillColorDefaultBrush}" CornerRadius="6" Padding="6"><TextBlock x:Name="Caption2" TextAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/></Border>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Ellipse x:Name="StatusDot" Width="9" Height="9" Fill="{ThemeResource Muted}"/>
+                                <TextBlock x:Name="Status" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                            <TextBlock x:Name="Guidance" Style="{StaticResource Hint}"/>
+                        </StackPanel>
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Button x:Name="Apply" Click="OnApply" HorizontalAlignment="Stretch" MinHeight="44" FontWeight="SemiBold" Background="{ThemeResource Signal}" Foreground="{ThemeResource OnSignal}" CornerRadius="8">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE768;" FontSize="16"/>
+                                    <TextBlock x:Name="ApplyLabel" Text="Set presence"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="Clear" Grid.Column="1" Content="Clear" MinHeight="44" Click="OnClear" Visibility="Collapsed"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Page>

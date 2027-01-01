@@ -65,7 +65,12 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
         Published = null;
         Started = null;
         // The library cancels automatic reconnect before clearing and closing the pipe.
-        if (old != null) await old.DisposeAsync();
+        if (old == null) return;
+        try
+        {
+            if (old.IsConnected) await old.ClearPresenceAsync();
+        }
+        finally { await old.DisposeAsync(); }
     }
 
     public async ValueTask DisposeAsync()

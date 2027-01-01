@@ -1,0 +1,302 @@
+using DiscordPresenceSharp;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using PresenceStudio.Core;
+
+namespace PresenceStudio;
+
+public sealed partial class MainPage : Page
+{
+    internal MainWindow Host { get; set; } = null!;
+    internal Library Data { get; private set; } = new();
+    private readonly LibraryStore store = new(Path.Combine(App.DataPath, "profiles.json"));
+    private readonly Session session = new();
+    private readonly DispatcherTimer saveTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
+    private readonly DispatcherTimer pulse = new() { Interval = TimeSpan.FromSeconds(1) };
+    private static readonly ActivityType[] Types = Enum.GetValues<ActivityType>();
+    private bool loading = true, busy, dirty, readOnly, quitting;
+    private DateTimeOffset opened = DateTimeOffset.UtcNow;
+    private readonly CancellationTokenSource lifetime = new();
+    internal bool Active => session.Published != null;
+    internal bool NeedsAttention => Notice.IsOpen || dirty;
+
+    public MainPage()
+    {
+        InitializeComponent();
+        try
+        {
+            Data = store.Load(out var warning);
+            if (warning != null) Warn(warning);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            readOnly = true;
+            Warn("Couldn’t open the profile folder. Check permissions, then reopen the app. You can still export edits.");
+        }
+        LoadProfile();
+        saveTimer.Tick += (_, _) => Save();
+        pulse.Tick += (_, _) => RefreshStatus();
+        pulse.Start();
+    }
+
+    private void LayoutChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (Monitor == null) return;
+        var width = e.NewSize.Width;
+        var scale = new Windows.UI.ViewManagement.UISettings().TextScaleFactor;
+        bool stacked = width < 870 * Math.Min(scale, 1.4);
+        Left.Width = new GridLength(3, GridUnitType.Star);
+        Right.Width = new GridLength(stacked ? 0 : 2, GridUnitType.Star);
+        Grid.SetColumn(Monitor, stacked ? 0 : 1);
+        Grid.SetRow(Monitor, stacked ? 1 : 0);
+        int edge = width < 650 ? 16 : 32;
+        Form.Padding = new Thickness(edge, 10, edge, 26);
+        Monitor.Margin = new Thickness(stacked ? edge : 0, 6, edge, 26);
+        Toolbar.Padding = new Thickness(edge, 10, edge, 16);
+        Profiles.MaxWidth = Math.Clamp(width - 230, 170, 300);
+        Saved.Visibility = width < 640 ? Visibility.Collapsed : Visibility.Visible;
+        bool compact = (stacked ? width : width * .6) - 2 * edge < 405 * scale;
+        Tabs.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        CompactTabs.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void CompactChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (loading || CompactTabs.SelectedIndex < 0) return;
+        Tabs.SelectedItem = Tabs.Items[CompactTabs.SelectedIndex];
+    }
+
+    private void TabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (loading || sender.SelectedItem == null) return;
+        int index = sender.Items.IndexOf(sender.SelectedItem);
+        CompactTabs.SelectedIndex = index;
+        FrameworkElement[] panels = [ActivityPanel, ImagesPanel, ButtonsPanel, TimingPanel];
+        for (int i = 0; i < panels.Length; i++) panels[i].Visibility = Visible(index == i);
+        Scroller.ChangeView(null, 0, null, true);
+    }
+
+    private static Visibility Visible(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
+
+    private void LoadProfile()
+    {
+        loading = true;
+        Profiles.ItemsSource = Data.Profiles.Select(p => p.Profile).ToList();
+        Profiles.SelectedIndex = Data.Selected;
+        var p = Data.Current;
+        EditApplicationId.Text = p.ApplicationId;
+        EditName.Text = p.Name;
+        EditDetails.Text = p.Details;
+        EditState.Text = p.State;
+        EditDetailsUrl.Text = p.DetailsUrl;
+        EditStateUrl.Text = p.StateUrl;
+        EditLarge.Text = p.Large;
+        EditLargeText.Text = p.LargeText;
+        EditLargeUrl.Text = p.LargeUrl;
+        EditSmall.Text = p.Small;
+        EditSmallText.Text = p.SmallText;
+        EditSmallUrl.Text = p.SmallUrl;
+        EditLabel1.Text = p.Label1;
+        EditLink1.Text = p.Link1;
+        EditLabel2.Text = p.Label2;
+        EditLink2.Text = p.Link2;
+        EditMinutes.Text = p.Minutes;
+        EditStart.Text = p.Start;
+        EditEnd.Text = p.End;
+        EditSize.Text = p.Size;
+        EditCapacity.Text = p.Capacity;
+        Kind.SelectedIndex = Array.IndexOf(Types, p.Type);
+        Display.SelectedIndex = (int)p.Display;
+        Clock.SelectedIndex = (int)p.Clock;
+        Links.IsExpanded = p.DetailsUrl != "" || p.StateUrl != "";
+        opened = DateTimeOffset.UtcNow;
+        loading = false;
+        Saved.Text = readOnly ? "Read only" : dirty ? "Saving…" : "Saved locally";
+        RefreshPreview();
+    }
+
+    private void Edited(object sender, RoutedEventArgs args)
+    {
+        if (loading || Kind.SelectedIndex < 0 || Display.SelectedIndex < 0 || Clock.SelectedIndex < 0) return;
+        Data.Current = Data.Current with
+        {
+            ApplicationId = EditApplicationId.Text,
+            Name = EditName.Text,
+            Details = EditDetails.Text,
+            State = EditState.Text,
+            DetailsUrl = EditDetailsUrl.Text,
+            StateUrl = EditStateUrl.Text,
+            Large = EditLarge.Text,
+            LargeText = EditLargeText.Text,
+            LargeUrl = EditLargeUrl.Text,
+            Small = EditSmall.Text,
+            SmallText = EditSmallText.Text,
+            SmallUrl = EditSmallUrl.Text,
+            Label1 = EditLabel1.Text,
+            Link1 = EditLink1.Text,
+            Label2 = EditLabel2.Text,
+            Link2 = EditLink2.Text,
+            Minutes = EditMinutes.Text,
+            Start = EditStart.Text,
+            End = EditEnd.Text,
+            Size = EditSize.Text,
+            Capacity = EditCapacity.Text,
+            Type = Types[Kind.SelectedIndex],
+            Display = (StatusDisplayType)Display.SelectedIndex,
+            Clock = (ClockMode)Clock.SelectedIndex
+        };
+        RefreshPreview();
+        ScheduleSave();
+    }
+
+    private void ScheduleSave()
+    {
+        dirty = true;
+        Saved.Text = "Saving…";
+        saveTimer.Stop();
+        saveTimer.Start();
+    }
+
+    internal bool Save()
+    {
+        saveTimer.Stop();
+        if (!dirty) return true;
+        try
+        {
+            if (readOnly) throw new IOException("Reopen the app once the profile folder is accessible.");
+            store.Save(Data);
+            dirty = false;
+            Saved.Text = "Saved locally";
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Saved.Text = "Not saved";
+            Warn($"Couldn’t save. Export this draft or fix the folder and edit again. {ex.Message}");
+            return false;
+        }
+    }
+
+    internal void Warn(string message)
+    {
+        Notice.Message = message;
+        Notice.IsOpen = true;
+    }
+
+    private static void Line(TextBlock label, string value)
+    {
+        label.Text = value.Trim();
+        label.Visibility = Visible(label.Text.Length > 0);
+    }
+
+    private void RefreshPreview()
+    {
+        var p = Data.Current;
+        DatesPanel.Visibility = Visible(p.Clock == ClockMode.Custom);
+        DurationPanel.Visibility = Visible(p.Clock == ClockMode.Countdown);
+        PreviewType.Text = p.Type switch
+        {
+            ActivityType.Playing => "Playing a game", ActivityType.Listening => "Listening to",
+            ActivityType.Watching => "Watching", _ => "Competing in"
+        };
+        PreviewName.Text = string.IsNullOrWhiteSpace(p.Name) ? "Application name" : p.Name.Trim();
+        Line(PreviewDetails, p.Details);
+        Line(PreviewState, p.State + (p.Size != "" && p.Capacity != "" ? $" ({p.Size} of {p.Capacity})" : ""));
+        Art.Glyph = p.Large.Length > 0 ? "\uEB9F" : p.Type switch
+        {
+            ActivityType.Playing => "\uE7FC", ActivityType.Listening => "\uE8D6",
+            ActivityType.Watching => "\uE714", _ => "\uE735"
+        };
+        ToolTipService.SetToolTip(Art, string.IsNullOrWhiteSpace(p.LargeText) ? p.Large : p.LargeText);
+        ToolTipService.SetToolTip(SmallArt, string.IsNullOrWhiteSpace(p.SmallText) ? p.Small : p.SmallText);
+        SmallArt.Visibility = Visible(p.Small.Length > 0);
+        Caption1.Text = p.Label1;
+        Caption2.Text = p.Label2;
+        PreviewButton1.Visibility = Visible(p.Label1.Length > 0);
+        PreviewButton2.Visibility = Visible(p.Label2.Length > 0);
+        RefreshStatus();
+    }
+
+    private void RefreshStatus()
+    {
+        var p = Data.Current;
+        var live = session.Published;
+        bool same = live == p;
+        bool connected = session.Live;
+        DraftState.Text = same && connected ? "On Discord" : "Draft";
+        Status.Text = busy ? "Working…" : connected ? "Presence active" : live != null ? "Reconnecting…" : "Not sharing";
+        StatusDot.Fill = (Brush)Application.Current.Resources[connected ? "Signal" : "Muted"];
+        Guidance.Text = live != null
+            ? !connected ? "Open Discord desktop to reconnect, or clear to stop trying."
+              : same ? $"Sharing “{p.Profile}” on Discord." : $"“{live.Profile}” is active. Your changes are local until you apply them."
+            : string.IsNullOrWhiteSpace(p.ApplicationId) ? "Enter your Application ID and open Discord desktop to share this presence."
+            : "Open Discord desktop and enable activity sharing to show this on your profile.";
+        Apply.IsEnabled = !busy;
+        ApplyLabel.Text = live == null ? "Set presence" : "Update presence";
+        Clear.Visibility = Visible(live != null);
+        Clear.IsEnabled = !busy;
+        var elapsed = DateTimeOffset.UtcNow - (same ? session.Started ?? opened : opened);
+        string timer = p.Clock switch
+        {
+            ClockMode.Elapsed => Format(elapsed) + " elapsed",
+            ClockMode.Countdown when int.TryParse(p.Minutes, out int m) && m is > 0 and <= 10080 =>
+                Format(TimeSpan.FromMinutes(m) - elapsed) + " left",
+            ClockMode.Custom => string.Join(" – ", new[] { p.Start, p.End }.Where(v => v.Length > 0)),
+            _ => ""
+        };
+        Line(PreviewTimer, timer);
+        static string Format(TimeSpan t) => t < TimeSpan.Zero ? "0:00" :
+            t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
+    }
+
+    private async void OnApply(object sender, RoutedEventArgs e) => await ApplyAsync();
+    private async void OnClear(object sender, RoutedEventArgs e) => await StopAsync();
+
+    internal Task ApplyAsync(Presence? resume = null) => PerformAsync(false, resume);
+    internal Task StopAsync() => PerformAsync(true);
+    private async Task PerformAsync(bool stop, Presence? resume = null)
+    {
+        if (busy || quitting) return;
+        busy = true;
+        Notice.IsOpen = false;
+        RefreshStatus();
+        try
+        {
+            Save();
+            if (stop) await session.StopAsync();
+            else await session.ApplyAsync(resume ?? Data.Current, lifetime.Token);
+            if (Data.AutoApply)
+            {
+                Data.Resume = session.Published;
+                ScheduleSave();
+                Save();
+            }
+            if (Data.Sounds && !App.Quiet) ElementSoundPlayer.Play(stop ? ElementSoundKind.Hide : ElementSoundKind.Invoke);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or InvalidOperationException
+            or TimeoutException or OperationCanceledException or UnauthorizedAccessException)
+        {
+            if (quitting) return;
+            Warn(stop ? "Disconnected. Discord didn’t confirm the clear. Check your profile." : ex switch
+            {
+                ArgumentException => ex.Message,
+                DiscordRpcException rpc => $"Discord rejected the activity ({rpc.Code}). Check your Application ID, images and links.",
+                _ => "Can’t connect to Discord. Open the desktop app, check your Application ID and try again."
+            });
+            Host.Restore();
+        }
+        finally { busy = false; RefreshStatus(); }
+    }
+
+    internal async Task ShutdownAsync()
+    {
+        quitting = true;
+        pulse.Stop();
+        saveTimer.Stop();
+        lifetime.Cancel();
+        try { await session.DisposeAsync(); }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or TimeoutException) { }
+        lifetime.Dispose();
+    }
+}
