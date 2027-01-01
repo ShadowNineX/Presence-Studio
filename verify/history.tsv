@@ -95,3 +95,15 @@ ts	id	event	commit	hash	note	result
 2027-01-01T11:21:53Z	system	run	18ed096	fddab6f196eb4290	exit 0, 5.3 s	holds
 2027-01-01T11:22:08Z	system	mutate	18ed096	fddab6f196eb4290	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/system.txt	killed 1 of 1
 2027-01-01T11:22:08Z	system	sync	18ed096	fddab6f196eb4290	Reviewed withdrawal before READY and profile ID validation. Both regressions now pass with private IPC and local JSON.	holds
+2027-01-01T11:29:12Z	native	run	73510a7	07be4129afec7cc1	exit 0, 17.7 s	holds
+2027-01-01T11:30:08Z	native	mutate	73510a7	07be4129afec7cc1	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/native.txt	killed 1 of 1
+2027-01-01T11:30:08Z	native	sync	73510a7	07be4129afec7cc1	Reviewed field-specific validation, time and party conflicts, profile suffixes, scrolling and preview controls. Native and core cases pass.	holds
+2027-01-01T11:30:09Z	guard	run	73510a7	484360bbc08679aa	exit 0, 5.5 s	holds
+2027-01-01T11:30:21Z	guard	mutate	73510a7	484360bbc08679aa	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/guard.txt	killed 1 of 1
+2027-01-01T11:30:22Z	guard	sync	73510a7	484360bbc08679aa	Reviewed field-specific validation, time and party conflicts, profile suffixes, scrolling and preview controls. Native and core cases pass.	holds
+2027-01-01T11:30:22Z	payload	run	73510a7	484360bbc08679aa	exit 0, 5.3 s	holds
+2027-01-01T11:30:35Z	payload	mutate	73510a7	484360bbc08679aa	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/payload.txt	killed 1 of 1
+2027-01-01T11:30:35Z	payload	sync	73510a7	484360bbc08679aa	Reviewed field-specific validation, time and party conflicts, profile suffixes, scrolling and preview controls. Native and core cases pass.	holds
+2027-01-01T11:30:35Z	system	run	73510a7	085cca47c523fdd3	exit 0, 5.2 s	holds
+2027-01-01T11:30:54Z	system	mutate	a6f9a37	085cca47c523fdd3	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/system.txt	killed 1 of 1
+2027-01-01T11:30:54Z	system	sync	a6f9a37	085cca47c523fdd3	Reviewed field-specific validation, time and party conflicts, profile suffixes, scrolling and preview controls. Native and core cases pass.	holds
