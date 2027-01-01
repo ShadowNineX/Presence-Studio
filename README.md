@@ -6,10 +6,7 @@ Compose Discord Rich Presence from a native Windows desktop app. The preview cha
 
 ## First launch
 
-Use Windows 10 version 2004 or later or Windows 11 on x64. Both builds include .NET 11 and the Windows App SDK.
-
-- **MSIX with automatic updates** · Install the signed `PresenceStudio-win-x64.msix` from GitHub Releases. Open Presence Studio from Start.
-- **Portable ZIP** · Extract the entire folder and open `PresenceStudio.exe`. Keep the EXE with its accompanying files. To update, quit the app and extract a new release into a new folder.
+Use Windows 10 version 2004 or later or Windows 11 on x64. Open `PresenceStudio-win-x64.exe` from a folder you can write to. The single executable includes .NET 11 and the Windows App SDK. Windows may show an unknown publisher warning because the executable is unsigned.
 
 1. Open Discord desktop and enable activity sharing under Activity Privacy.
 2. In the [Developer Portal](https://discord.com/developers/applications), select an application or create one. Copy the **Application ID** from General Information. No bot, token or OAuth secret is needed.
@@ -37,17 +34,17 @@ Click the tray icon or launch the EXE again to reopen a hidden editor. Right-cli
 | Minimize to tray | Hide the taskbar window when minimized. |
 | Close to tray | Keep the process running when you close the editor. |
 | Resume last presence | Opt in to restoring the last acknowledged activity on launch. Later private edits stay local. Startup waits up to 45 seconds for Discord. |
-| Automatic updates | In the MSIX edition, check GitHub for stable releases 20 seconds after opening and every six hours while running. On by default. |
+| Check for updates automatically | Checks GitHub for a stable release 20 seconds after opening and every six hours while running. On by default. |
 
 For a background start, enable **Start with Windows** and **Start in tray**. To share automatically too, enable **Resume last presence** and set a presence. Use Quit to end the process. Use Clear before quitting if you want to start idle next time.
 
-### MSIX updates
+### GitHub updates
 
-Open Settings and scroll to **Check for updates** to check immediately, even with automatic checks off. Both checks download and stage a newer release. You can keep editing and sharing while it downloads. When the update is ready, use **Quit app** or the tray’s **Quit**, then reopen from Start. Closing to the tray leaves the app running. Turning off automatic checks won’t undo an update already staged by Windows.
+The portable EXE checks [ShadowNineX/Presence-Studio releases](https://github.com/ShadowNineX/Presence-Studio/releases) only. Until the first public release is available, a check can report that no public release was found. To check immediately, open **Settings → Check for updates**. When an update is available, an arrow appears next to Settings. Choose **Update to … and restart** to download and install it. An automatic check never interrupts your presence.
 
-The MSIX edition makes anonymous HTTPS requests to the configured public GitHub repository and GitHub’s release asset host. The request contains no profile data or Discord ID. Presence Studio checks the asset name, size, SHA-256 digest, publisher, package name, architecture and version before handing it to Windows for signature verification and [deferred registration](https://learn.microsoft.com/en-us/uwp/api/windows.management.deployment.addpackageoptions.deferregistrationwhenpackagesareinuse). If the check fails, the current app keeps running. The portable edition makes no update requests.
+The app makes anonymous HTTPS requests to the GitHub Releases API and GitHub’s download hosts. It sends no profile data or Discord ID. It accepts a single `PresenceStudio-win-x64.exe` asset on a newer stable release, verifies the exact repository URL, download size, GitHub SHA-256 digest, product, version and x64 architecture, and checks the hash again before replacement. The repository and release permissions are the trust boundary. The digest does not protect against a compromised publisher account. No custom update feeds or signing credentials are used.
 
-When switching editions, turn off startup and quit the old copy first. Export any profiles you want to keep. Windows can give the installed edition its own app data folder. Import your exports into the new edition and re-enable startup there.
+On restart a temporary helper beside the EXE replaces it and keeps a backup until the new version starts. If startup fails the helper tries to restore the previous version. The app preserves its original path, so your startup entry keeps working. Restarting ends the current Discord connection. Turn on **Resume last presence** if you want to restore the last shared activity.
 
 ## Data and troubleshooting
 
@@ -55,7 +52,7 @@ Profiles, selection, optional resume snapshot and preferences are plain JSON und
 
 - If Discord is unavailable, check your desktop client, activity visibility and Application ID. Stop other presence managers if they compete with this one. Retry with **Set presence**. The client automatically reconnects after an unexpected disconnect.
 - If a local file cannot be parsed, the app keeps it beside the new library with an `.unreadable-` suffix. After a failed save, export before quitting. Close the app before replacing the library from a backup.
-- To uninstall, turn off Start with Windows, clear your activity and quit. Keep any exports you want before removing the installed app in Windows Settings or deleting the extracted portable folder and its per-user data.
+- To uninstall, turn off Start with Windows, clear your activity and quit. Keep any exports you want before deleting the portable EXE and its per-user data.
 
 ## Build and test
 
@@ -64,36 +61,20 @@ On Windows x64 with the .NET 11 SDK, run the following PowerShell commands from 
 ```powershell
 dotnet build PresenceStudio.slnx -c Release
 dotnet run --project tests/Studio.Checks -c Release --no-build
-dotnet publish src/PresenceStudio -c Release -r win-x64 --self-contained true -o dist/PresenceStudio
-.\dist\PresenceStudio\PresenceStudio.exe
+pwsh -File .github/scripts/Build-Release.ps1 -Tag v1.0.0
+.\dist\PresenceStudio-win-x64.exe
 ```
 
-The check runner uses temporary files, a private named pipe and HTTP fixtures. It exercises profile recovery, validation, the real library's IPC protocol and MSIX update rejection without contacting Discord or GitHub. For a separate, explicitly authorized live test only, set the process environment variable `STUDIO_TEST_ID` and run the test project with `-- --live`. This briefly publishes a test activity, updates it and clears it. Never commit your ID.
+The check runner uses temporary files, a private named pipe and HTTP fixtures. It exercises profile recovery, validation, the real library's IPC protocol and GitHub update rejection without contacting Discord or GitHub. For a separate, explicitly authorized live test only, set the process environment variable `STUDIO_TEST_ID` and run the test project with `-- --live`. This briefly publishes a test activity, updates it and clears it. Never commit your ID.
 
 For a native smoke test, quit the app after publishing and run `pwsh -File tests/Smoke.ps1` with WinApp CLI installed. It exercises the published window, tray behavior and persistence using isolated data and silent mode. If an assertion fails, quit the test instance before trying again.
 
 For manual UI tests, exit any running copy first. Set `PRESENCE_STUDIO_DATA` to an isolated absolute directory and `PRESENCE_STUDIO_SILENT` to `1` in the test process. Leave Start with Windows alone because it changes the Windows user's Run entry. Use `winapp ui inspect -a PresenceStudio --interactive` for controls and `winapp ui screenshot -a PresenceStudio -o editor.png` for a native capture.
 
-## Building and publishing MSIX
+## Publishing a GitHub release
 
-The local packaging command uses PowerShell 7, .NET 11 and the Windows SDK tools restored by the project. Run it from the repository root with a new output path ending in `PresenceStudio-win-x64.msix`.
+The [release workflow](.github/workflows/release.yml) follows the portable release pattern in [Molly](https://github.com/ShadowNineX/Molly). A manual workflow run builds and checks the single EXE without publishing. Pushing a new stable tag such as `v1.0.1` to `ShadowNineX/Presence-Studio` runs the offline checks, builds the EXE, confirms its version and source commit, and verifies its SHA-256 digest and size on GitHub before making the release public. An upload mismatch leaves the release in draft. No certificate, private key or separate release token is needed.
 
-```powershell
-pwsh -File .github/scripts/Build-Release.ps1 -Tag v1.0.0 -Repository ShadowNineX/Presence-Studio
-```
+Use three decimal components without leading zeroes, each no higher than 65535, with a positive major version. The version must exceed the most recent stable release. Protect release tags and limit who can publish. Only the exact repository above can publish through the workflow. The app also pins it in `src/PresenceStudio.Core/GitHubUpdates.cs`. If this repository is renamed, change both pins before distributing a new executable.
 
-This creates an **unsigned** test package under `dist`. It verifies package identity, version, runtime files, compiled views and resources. Use the signing workflow for a trusted signature before distribution. The local repository name is an example. CI embeds the actual owner and repository from GitHub Actions. Keep the public release repository, identity and publisher stable across versions.
-
-The [release workflow](.github/workflows/release.yml) has two modes. A manual dispatch builds an unsigned artifact without publishing. Pushing a new stable tag such as `v1.0.1` runs the offline checks, builds the MSIX, signs it and checks the package and release digest before making the GitHub release public. The tag must be newer than the existing latest stable release. Use exactly three decimal components without leading zeroes, each at most 65535, with a positive major version. The fourth MSIX component is zero.
-
-Configure the repository before publishing a tag.
-
-| GitHub Actions setting | Value |
-| --- | --- |
-| Variable `PRESENCE_STUDIO_PUBLISHER` | Exact subject of the trusted RSA code-signing certificate |
-| Secret `PRESENCE_STUDIO_SIGNING_PFX_BASE64` | Base64-encoded code-signing PFX including its private key |
-| Secret `PRESENCE_STUDIO_SIGNING_PFX_PASSWORD` | Password for the PFX |
-
-Use a Windows runner with PowerShell 7.5 or later. Protect release tags and keep credentials in GitHub Actions secrets. This workflow signs without a timestamp. Renew the signing certificate and publish a new build before expiry so new installations remain possible. Missing credentials or failed signing stop publication. If the uploaded package differs from the signed build, the workflow leaves a draft for inspection. Client checks use the public GitHub Releases API and require a single matching uploaded asset named `PresenceStudio-win-x64.msix`.
-
-To qualify an upgrade, install a trusted signed build on a test PC, save a profile and opt out of automatic checks. Publish a higher signed version to the same test repository and use **Check for updates**. Verify that quitting and reopening from Start shows the new version and the profile. Repeat with automatic checks enabled and the app in the tray. Check the Windows startup toggle separately. The offline checks do not install packages or verify a real certificate.
+The updater runs only in builds produced with `StudioPortableRelease=true`. Ordinary development builds leave the release EXE alone. The Windows SDK’s single-file tooling embeds the WinUI resources. The portable app needs no installer or machine-wide registration. See [third-party notices](THIRD-PARTY-NOTICES.md) for the adapted update helper.
