@@ -1,0 +1,9 @@
+/.100x/
+/.taste-skill/
+/artifacts/
+/dist/
+**/bin/
+**/obj/
+.vs/
+*.user
+*.binlog
