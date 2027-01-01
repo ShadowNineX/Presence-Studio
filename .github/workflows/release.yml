@@ -99,7 +99,7 @@ jobs:
             throw "Could not verify the latest release (HTTP $($latest.StatusCode))."
           }
 
-          $target = gh api "repos/$repo/commits/tags/$tag" --jq .sha
+          $target = gh api "repos/$repo/commits/refs/tags/$tag" --jq .sha
           if ($LASTEXITCODE -ne 0 -or $target -cne $env:BUILD_COMMIT) { throw 'The tag no longer identifies the built commit.' }
           gh release create $tag $package.FullName --repo $repo --verify-tag --draft --generate-notes --title "Presence Studio $tag"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

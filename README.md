@@ -2,6 +2,8 @@
 
 Compose Discord Rich Presence from a native Windows desktop app. The preview changes as you type. Only **Set presence** or **Update presence** sends a new draft to Discord.
 
+**[Download for Windows x64](https://github.com/ShadowNineX/Presence-Studio/releases/latest/download/PresenceStudio-win-x64.exe)** · [Release notes](https://github.com/ShadowNineX/Presence-Studio/releases/latest)
+
 ![Presence Studio editor](docs/editor.png)
 
 ## First launch
