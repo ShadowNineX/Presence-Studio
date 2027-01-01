@@ -13,4 +13,4 @@ Edits are single and come from a fixed list, so a defect that needs two is not m
 The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
 
 every defect
-  killed    src/PresenceStudio.Core/Library.cs:21  edit: Seed privacy defect. exit 3762504530
+  killed    src/PresenceStudio.Core/Library.cs:22  edit: Seed privacy defect. exit 3762504530

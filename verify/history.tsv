@@ -107,3 +107,29 @@ ts	id	event	commit	hash	note	result
 2027-01-01T11:30:35Z	system	run	73510a7	085cca47c523fdd3	exit 0, 5.2 s	holds
 2027-01-01T11:30:54Z	system	mutate	a6f9a37	085cca47c523fdd3	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/system.txt	killed 1 of 1
 2027-01-01T11:30:54Z	system	sync	a6f9a37	085cca47c523fdd3	Reviewed field-specific validation, time and party conflicts, profile suffixes, scrolling and preview controls. Native and core cases pass.	holds
+2027-01-01T11:38:37Z	native	run	6a526ad	1af44c8a5397b3fb	exit 0, 19 s	holds
+2027-01-01T11:40:43Z	guard	run	6a526ad	2da75894bdb4ddbc	exit 0, 5.5 s	holds
+2027-01-01T11:40:56Z	guard	mutate	6a526ad	2da75894bdb4ddbc	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/guard.txt	killed 1 of 1
+2027-01-01T11:40:56Z	guard	sync	6a526ad	2da75894bdb4ddbc	Reviewed field targets for orphan links, partial party conflicts, and preview compatibility. 151 private tests green.	holds
+2027-01-01T11:40:56Z	payload	run	6a526ad	2da75894bdb4ddbc	exit 0, 5.4 s	holds
+2027-01-01T11:41:10Z	payload	mutate	6a526ad	2da75894bdb4ddbc	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/payload.txt	killed 1 of 1
+2027-01-01T11:41:10Z	payload	sync	6a526ad	2da75894bdb4ddbc	Reviewed field targets for orphan links, partial party conflicts, and preview compatibility. 151 private tests green.	holds
+2027-01-01T11:41:11Z	system	run	6a526ad	3769bba0d43439ae	exit 0, 5.3 s	holds
+2027-01-01T11:41:27Z	system	mutate	6a526ad	3769bba0d43439ae	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/system.txt	killed 1 of 1
+2027-01-01T11:41:27Z	system	sync	6a526ad	3769bba0d43439ae	Reviewed field targets for orphan links, partial party conflicts, and preview compatibility. 151 private tests green.	holds
+2027-01-01T11:47:52Z	updates	add	6d0700c	223a1283d631e2a3	A release with a different package publisher is rejected before Windows deployment.	unchecked
+2027-01-01T11:47:56Z	native	run	6d0700c	69fbf86ad9e636f7	exit 0, 22.2 s	holds
+2027-01-01T11:49:16Z	native	mutate	6d0700c	69fbf86ad9e636f7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/native.txt	killed 1 of 1
+2027-01-01T11:49:16Z	native	sync	6d0700c	69fbf86ad9e636f7	Reviewed MSIX edition detection, saved preference, startup plumbing and rejection of the wrong MSIX identity. Tested through offline fixtures and a portable tray smoke test.	holds
+2027-01-01T11:49:16Z	updates	run	2616c22	223a1283d631e2a3	exit 0, 6.2 s	holds
+2027-01-01T11:49:31Z	updates	mutate	2616c22	223a1283d631e2a3	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/updates.txt	killed 1 of 1
+2027-01-01T11:49:32Z	updates	sync	2616c22	223a1283d631e2a3	Reviewed MSIX edition detection, saved preference, startup plumbing and rejection of the wrong MSIX identity. Tested through offline fixtures and a portable tray smoke test.	holds
+2027-01-01T11:49:32Z	library	run	2616c22	933336a7c2edc355	exit 0, 5.3 s	holds
+2027-01-01T11:49:49Z	library	mutate	2616c22	933336a7c2edc355	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/library.txt	killed 1 of 1
+2027-01-01T11:49:49Z	library	sync	2616c22	933336a7c2edc355	Reviewed MSIX edition detection, saved preference, startup plumbing and rejection of the wrong MSIX identity. Tested through offline fixtures and a portable tray smoke test.	holds
+2027-01-01T11:49:49Z	privacy	run	2616c22	933336a7c2edc355	exit 0, 5.3 s	holds
+2027-01-01T11:50:03Z	privacy	mutate	2616c22	933336a7c2edc355	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/privacy.txt	killed 1 of 1
+2027-01-01T11:50:03Z	privacy	sync	2616c22	933336a7c2edc355	Reviewed MSIX edition detection, saved preference, startup plumbing and rejection of the wrong MSIX identity. Tested through offline fixtures and a portable tray smoke test.	holds
+2027-01-01T11:50:04Z	system	run	2616c22	cdab4204416725fd	exit 0, 5.4 s	holds
+2027-01-01T11:50:19Z	system	mutate	2616c22	cdab4204416725fd	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/system.txt	killed 1 of 1
+2027-01-01T11:50:20Z	system	sync	2616c22	cdab4204416725fd	Reviewed MSIX edition detection, saved preference, startup plumbing and rejection of the wrong MSIX identity. Tested through offline fixtures and a portable tray smoke test.	holds
