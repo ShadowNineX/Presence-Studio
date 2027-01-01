@@ -63,8 +63,9 @@ try {
     if ($instance.HasExited -or $instance.MainWindowHandle -ne 0) { throw 'Expected a running hidden instance.' }
     Restore-StudioWindow
     $result = winapp ui get-value EditDetails -a $instance.Id
-    if ($LASTEXITCODE -or $result -notmatch 'Local smoke check') { throw 'Draft did not survive restart.' }
+    $restored = !$LASTEXITCODE -and (($result -join " ") -match 'Local smoke check')
     Close-StudioWindow
+    if (!$restored) { throw 'Draft did not survive restart.' }
     Remove-Item -LiteralPath (Join-Path $directory 'profiles.json')
     [IO.Directory]::Delete([IO.Path]::GetFullPath($directory))
     Write-Output 'PASS published launch, mute setting, minimize, close, single instance, hidden start, restore, persistence and quit'
