@@ -12,6 +12,11 @@ public sealed partial class MainPage
 
     private async void ShowSettings(object sender, RoutedEventArgs e)
     {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = "Settings",
+            CloseButtonText = "Done", SecondaryButtonText = "Quit app"
+        };
         var panel = new StackPanel { Spacing = 12, MinWidth = 300 };
         var note = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         panel.Children.Add(note);
@@ -29,6 +34,7 @@ public sealed partial class MainPage
         {
             Data.Theme = theme.SelectedIndex;
             Host.ApplySettings();
+            dialog.RequestedTheme = (ElementTheme)Data.Theme;
             ScheduleSave();
         };
         panel.Children.Add(theme);
@@ -87,18 +93,15 @@ public sealed partial class MainPage
         Toggle("Resume last presence", Data.AutoApply, on =>
         {
             Data.AutoApply = on;
-            Data.Resume = on ? session.Published : null;
+            Data.Remember(session.Published);
+            if (!on) restoring?.Cancel();
         }, "Restore the last shared activity on launch. Clear it to stop resuming.");
         panel.Children.Add(new TextBlock
         {
             Text = "Presence Studio 1.0   ·   DiscordPresenceSharp 0.2.2\nProfiles stay on this PC. Exports include your Application ID and links.",
             TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .8, Margin = new(0, 8, 0, 0)
         });
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot, Title = "Settings", Content = panel, CloseButtonText = "Done",
-            SecondaryButtonText = "Quit app"
-        };
+        dialog.Content = panel;
         var result = await dialog.ShowAsync();
         Save();
         if (result == ContentDialogResult.Secondary) Host.Quit();

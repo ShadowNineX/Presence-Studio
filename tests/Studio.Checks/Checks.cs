@@ -70,6 +70,9 @@ internal static class Checks
         Require(opened == 0, "validation precedes connection");
         for (int i = 0; i < 2; i++) await Refuses<IOException>(() => offline.ApplyAsync(draft), "offline");
         Require(opened == 2 && !offline.Live && offline.Published == null, "retry after offline");
+        using (var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(120)))
+            await Refuses<OperationCanceledException>(() => offline.ApplyAsync(draft, cancel.Token, true), "cancel startup wait");
+        Require(offline.Published == null, "cancelled startup stays offline");
         Console.WriteLine("PASS 28 invalid drafts and offline retry");
 
         await TestStorage();
@@ -130,9 +133,19 @@ internal static class Checks
             data.Current = data.Current with { Details = "Persistent draft" };
             data.Sounds = false;
             data.StartInTray = true;
+            Require(data.LaunchHidden(true, false) && !data.LaunchHidden(false, false) && !data.LaunchHidden(true, true),
+                "start hidden only when the tray is available and the library loaded");
+            data.Remember(data.Current);
+            Require(data.Resume == null, "resume requires opt-in");
+            data.AutoApply = true;
+            data.Remember(data.Current);
+            data.Current = data.Current with { Details = "Private edit" };
             store.Save(data);
             var roundTrip = store.Load(out warning);
             Require(roundTrip.Current == data.Current && !roundTrip.Sounds && roundTrip.StartInTray, "settings and selected draft restored");
+            Require(roundTrip.Resume?.Details == "Persistent draft", "resume excludes private edits");
+            roundTrip.Remember(null);
+            Require(roundTrip.Resume == null, "clear removes resume data");
             LibraryStore.Export(export, data.Current);
             Require(LibraryStore.Import(export) == data.Current, "profile export round trip");
             data.Remove();

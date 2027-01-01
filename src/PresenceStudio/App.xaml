@@ -14,6 +14,7 @@
                     <SolidColorBrush x:Key="Pane" Color="#1C2028"/>
                     <SolidColorBrush x:Key="Surface" Color="#272E39"/>
                     <SolidColorBrush x:Key="Signal" Color="#77E0CD"/>
+                    <SolidColorBrush x:Key="SelectorBarItemPillFill" Color="#77E0CD"/>
                     <SolidColorBrush x:Key="OnSignal" Color="#092725"/>
                     <SolidColorBrush x:Key="Muted" Color="#B3C0D1"/>
                 </ResourceDictionary>
@@ -25,6 +26,7 @@
                     <SolidColorBrush x:Key="Pane" Color="#EBEFF5"/>
                     <SolidColorBrush x:Key="Surface" Color="White"/>
                     <SolidColorBrush x:Key="Signal" Color="#056C63"/>
+                    <SolidColorBrush x:Key="SelectorBarItemPillFill" Color="#056C63"/>
                     <SolidColorBrush x:Key="OnSignal" Color="White"/>
                     <SolidColorBrush x:Key="Muted" Color="#425469"/>
                 </ResourceDictionary>

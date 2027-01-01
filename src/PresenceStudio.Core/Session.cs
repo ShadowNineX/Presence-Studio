@@ -12,7 +12,7 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
     public DateTimeOffset? Started { get; private set; }
     public bool Live => Published != null && client?.IsConnected == true;
 
-    public async Task ApplyAsync(Presence draft, CancellationToken token = default)
+    public async Task ApplyAsync(Presence draft, CancellationToken token = default, bool waitForDiscord = false)
     {
         if (!await gate.WaitAsync(0, token)) throw new InvalidOperationException("Wait for the current action to finish.");
         try
@@ -30,7 +30,13 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
                 var candidate = new DiscordPresenceClient(id, options);
                 try
                 {
-                    await candidate.ConnectAsync(token);
+                    if (waitForDiscord)
+                    {
+                        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                        timeout.CancelAfter(TimeSpan.FromSeconds(45));
+                        await candidate.WaitForConnectionAsync(timeout.Token);
+                    }
+                    else await candidate.ConnectAsync(token);
                     await candidate.SetPresenceAsync(activity, token);
                     client = candidate;
                 }
@@ -64,7 +70,7 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
         client = null;
         Published = null;
         Started = null;
-        // The library cancels automatic reconnect before clearing and closing the pipe.
+        // Request an explicit acknowledgement. Disposal also cancels reconnect on failure.
         if (old == null) return;
         try
         {

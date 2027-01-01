@@ -18,7 +18,8 @@ public sealed partial class MainPage : Page
     private bool loading = true, busy, dirty, readOnly, quitting;
     private DateTimeOffset opened = DateTimeOffset.UtcNow;
     private readonly CancellationTokenSource lifetime = new();
-    internal bool Active => session.Published != null;
+    private CancellationTokenSource? restoring;
+    internal bool Active => session.Published != null || restoring != null || Data.Resume != null;
     internal bool NeedsAttention => Notice.IsOpen || dirty;
 
     public MainPage()
@@ -36,7 +37,11 @@ public sealed partial class MainPage : Page
         }
         LoadProfile();
         saveTimer.Tick += (_, _) => Save();
-        pulse.Tick += (_, _) => RefreshStatus();
+        pulse.Tick += (_, _) =>
+        {
+            if (Host.AppWindow.IsVisible && (Active || Data.Current.Clock is ClockMode.Elapsed or ClockMode.Countdown))
+                RefreshStatus();
+        };
         pulse.Start();
     }
 
@@ -239,7 +244,8 @@ public sealed partial class MainPage : Page
         bool same = live == p;
         bool connected = session.Live;
         DraftState.Text = same && connected ? "On Discord" : "Draft";
-        Status.Text = busy ? "Working…" : connected ? "Presence active" : live != null ? "Reconnecting…" : "Not sharing";
+        Status.Text = restoring != null ? "Waiting for Discord…" : busy ? "Working…" :
+            connected ? "Presence active" : live != null ? "Reconnecting…" : "Not sharing";
         CompactStatus.Text = live == null ? Status.Text : $"{Status.Text}  ·  {live.Profile}";
         StatusDot.Fill = (Brush)Application.Current.Resources[connected ? "Signal" : "Muted"];
         Guidance.Text = live != null
@@ -250,8 +256,8 @@ public sealed partial class MainPage : Page
         Apply.IsEnabled = CompactApply.IsEnabled = !busy;
         CompactApply.Content = ApplyLabel.Text = live == null ? "Set presence" : "Update presence";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Apply, ApplyLabel.Text);
-        Clear.Visibility = CompactClear.Visibility = Visible(live != null);
-        Clear.IsEnabled = CompactClear.IsEnabled = !busy;
+        Clear.Visibility = CompactClear.Visibility = Visible(Active);
+        Clear.IsEnabled = CompactClear.IsEnabled = !busy || restoring != null;
         var elapsed = DateTimeOffset.UtcNow - (same ? session.Started ?? opened : opened);
         string timer = p.Clock switch
         {
@@ -270,30 +276,54 @@ public sealed partial class MainPage : Page
     private async void OnClear(object sender, RoutedEventArgs e) => await StopAsync();
 
     internal Task ApplyAsync(Presence? resume = null) => PerformAsync(false, resume);
-    internal Task StopAsync() => PerformAsync(true);
+    internal Task StopAsync()
+    {
+        if (restoring == null) return PerformAsync(true);
+        restoring.Cancel();
+        return Task.CompletedTask;
+    }
+
+    private void RememberPublished()
+    {
+        Data.Remember(session.Published);
+        ScheduleSave();
+        Save();
+    }
+
     private async Task PerformAsync(bool stop, Presence? resume = null)
     {
         if (busy || quitting) return;
         busy = true;
+        if (resume != null) restoring = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         Notice.IsOpen = false;
         RefreshStatus();
         try
         {
             Save();
-            if (stop) await session.StopAsync();
-            else await session.ApplyAsync(resume ?? Data.Current, lifetime.Token);
-            if (Data.AutoApply)
+            if (stop)
             {
-                Data.Resume = session.Published;
-                ScheduleSave();
-                Save();
+                try { await session.StopAsync(); }
+                finally { RememberPublished(); }
+            }
+            else
+            {
+                try { await session.ApplyAsync(resume ?? Data.Current, restoring?.Token ?? lifetime.Token, resume != null); }
+                finally
+                {
+                    if (restoring?.IsCancellationRequested == true && !quitting)
+                    {
+                        try { await session.StopAsync(); }
+                        finally { RememberPublished(); }
+                    }
+                }
+                if (!quitting && Data.AutoApply) RememberPublished();
             }
             if (Data.Sounds && !App.Quiet) ElementSoundPlayer.Play(stop ? ElementSoundKind.Hide : ElementSoundKind.Invoke);
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or InvalidOperationException
             or TimeoutException or OperationCanceledException or UnauthorizedAccessException)
         {
-            if (quitting) return;
+            if (quitting || restoring?.IsCancellationRequested == true) return;
             Warn(stop ? "Disconnected. Discord didn’t confirm the clear. Check your profile." : ex switch
             {
                 ArgumentException => ex.Message,
@@ -302,7 +332,13 @@ public sealed partial class MainPage : Page
             });
             Host.Restore();
         }
-        finally { busy = false; RefreshStatus(); }
+        finally
+        {
+            restoring?.Dispose();
+            restoring = null;
+            busy = false;
+            if (!quitting) RefreshStatus();
+        }
     }
 
     internal async Task ShutdownAsync()

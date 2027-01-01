@@ -16,6 +16,10 @@ public sealed class Library
     public Presence? Resume { get; set; }
     public int Theme { get; set; } = 2;
 
+    public void Remember(Presence? acknowledged) => Resume = AutoApply ? acknowledged : null;
+
+    public bool LaunchHidden(bool trayAvailable, bool warning) => StartInTray && trayAvailable && !warning;
+
     [JsonIgnore]
     public Presence Current
     {

@@ -26,7 +26,7 @@ public sealed partial class MainPage
         var input = new TextBox { Header = "Profile name", MaxLength = 48, Text = name, PlaceholderText = "Weekend" };
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = title, Content = input, DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = title, Content = input, DefaultButton = ContentDialogButton.Primary,
             PrimaryButtonText = "Save", CloseButtonText = "Cancel", IsPrimaryButtonEnabled = false
         };
         input.TextChanged += (_, _) =>
@@ -64,14 +64,14 @@ public sealed partial class MainPage
 
     private async void DeleteProfile(object sender, RoutedEventArgs e)
     {
-        if (session.Published?.Profile == Data.Current.Profile)
+        if (session.Published?.Profile == Data.Current.Profile || Data.Resume?.Profile == Data.Current.Profile)
         {
             Warn("Clear this presence before deleting its profile.");
             return;
         }
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = $"Delete “{Data.Current.Profile}”?",
+            XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = $"Delete “{Data.Current.Profile}”?",
             Content = "This removes the saved profile from this PC.", PrimaryButtonText = "Delete", CloseButtonText = "Cancel"
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
