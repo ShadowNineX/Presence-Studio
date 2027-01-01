@@ -14,7 +14,7 @@ public sealed class Library
     public bool StartInTray { get; set; }
     public bool AutoApply { get; set; }
     public Presence? Resume { get; set; }
-    public int Theme { get; set; } = 2;
+    public int Theme { get; set; }
 
     public void Remember(Presence? acknowledged) => Resume = AutoApply ? acknowledged : null;
 

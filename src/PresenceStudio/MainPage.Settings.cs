@@ -14,7 +14,7 @@ public sealed partial class MainPage
     {
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = "Settings",
+            XamlRoot = XamlRoot, RequestedTheme = (ElementTheme)Data.Theme, Title = "Settings",
             CloseButtonText = "Done", SecondaryButtonText = "Quit app"
         };
         var panel = new StackPanel { Spacing = 12, MinWidth = 300 };
@@ -38,6 +38,11 @@ public sealed partial class MainPage
             ScheduleSave();
         };
         panel.Children.Add(theme);
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Accent colors follow Windows Settings › Personalization › Colors.",
+            TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .8
+        });
         void Toggle(string name, bool value, Action<bool> update, string? hint = null)
         {
             var row = new Grid { ColumnSpacing = 16 };

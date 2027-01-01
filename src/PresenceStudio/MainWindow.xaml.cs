@@ -96,7 +96,7 @@ public sealed partial class MainWindow : Window
             Restore();
             var dialog = new ContentDialog
             {
-                XamlRoot = Shell.XamlRoot, RequestedTheme = Shell.ActualTheme, Title = "Quit without saving?",
+                XamlRoot = Shell.XamlRoot, RequestedTheme = (ElementTheme)Editor.Data.Theme, Title = "Quit without saving?",
                 Content = "Your latest edits will be lost. You can stay and export the profile first.",
                 PrimaryButtonText = "Discard and quit", CloseButtonText = "Stay"
             };

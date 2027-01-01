@@ -1,7 +1,7 @@
 <Window x:Class="PresenceStudio.MainWindow" Title="Presence Studio"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:PresenceStudio">
-    <Grid x:Name="Shell" Background="{ThemeResource Ground}">
+    <Grid x:Name="Shell" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
         <TitleBar x:Name="Bar" Title="Presence Studio">
             <TitleBar.IconSource><ImageIconSource ImageSource="Assets/Signal.png"/></TitleBar.IconSource>

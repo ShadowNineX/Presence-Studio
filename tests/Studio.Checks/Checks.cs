@@ -127,7 +127,7 @@ internal static class Checks
             string path = Path.Combine(dir.FullName, "library.json"), export = Path.Combine(dir.FullName, "export.json");
             var store = new LibraryStore(path);
             var data = store.Load(out var warning);
-            Require(warning == null && data.Selected == 0 && data.Profiles.Count == 1, "first run");
+            Require(warning == null && data.Selected == 0 && data.Profiles.Count == 1 && data.Theme == 0, "first run follows Windows");
             data.Add(data.Current);
             Require(data.Selected == 1 && data.Current.Profile == "After hours (2)", "unique duplicate selected");
             data.Current = data.Current with { Details = "Persistent draft" };

@@ -27,7 +27,7 @@ Click the tray icon or launch the EXE again to reopen a hidden editor. Right-cli
 
 | Setting | Effect |
 | --- | --- |
-| Appearance | Dark by default. Choose Light or follow Windows. |
+| Appearance | Follows Windows by default. Choose Light or Dark to override the mode. Accent colors always follow Windows Settings → Personalization → Colors. |
 | UI sounds | Toggles Windows control feedback and activity sounds. |
 | Start with Windows | Launch at sign-in for this Windows user. Turn it off before moving the folder. Toggle it on again after moving. |
 | Start in tray | Launch hidden on any start. The editor remains accessible when tray registration fails. |

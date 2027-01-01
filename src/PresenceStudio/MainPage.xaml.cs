@@ -1,7 +1,6 @@
 using DiscordPresenceSharp;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using PresenceStudio.Core;
 
@@ -260,8 +259,8 @@ public sealed partial class MainPage : Page
         Status.Text = restoring != null ? "Waiting for Discord…" : busy ? "Working…" :
             connected ? "Presence active" : live != null ? "Reconnecting…" : "Not sharing";
         CompactStatus.Text = live == null ? Status.Text : $"{Status.Text}  ·  {live.Profile}";
-        StatusDot.Fill = (Brush)Application.Current.Resources[connected ? "Signal" : "Muted"];
-        StatusDot.Visibility = Visible(!busy);
+        LiveDot.Visibility = Visible(!busy && connected);
+        StatusDot.Visibility = Visible(!busy && !connected);
         Working.Visibility = Visible(busy);
         Working.IsActive = busy;
         Guidance.Text = live != null
