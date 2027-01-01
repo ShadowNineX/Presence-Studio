@@ -22,4 +22,4 @@ if (args is ["--live"])
     }
     return;
 }
-Console.WriteLine("Local checks only.");
+await Checks.Run(supplied);

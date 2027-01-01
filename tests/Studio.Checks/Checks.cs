@@ -1,0 +1,162 @@
+using System.Text.Json;
+using DiscordPresenceSharp;
+using PresenceStudio.Core;
+
+internal static class Checks
+{
+    private static int count;
+
+    internal static void Require(bool condition, string rule)
+    {
+        if (!condition) throw new Exception($"FAILED: {rule}");
+        count++;
+    }
+
+    private static async Task Refuses<T>(Func<Task> action, string reason) where T : Exception
+    {
+        try { await action(); }
+        catch (T) { count++; return; }
+        throw new Exception($"FAILED: accepted {reason}");
+    }
+
+    internal static async Task Run(string? supplied)
+    {
+        var draft = Presence.Example with
+        {
+            ApplicationId = supplied ?? new string('2', 18), DetailsUrl = "https://example.org/details",
+            StateUrl = "https://example.org/state", Size = "2", Capacity = "4", Display = StatusDisplayType.State,
+            Large = "sunset", LargeUrl = "https://example.org/large", LargeText = "Dusk",
+            Small = "https://example.org/icon.png", SmallText = "Studio", SmallUrl = "https://example.org/small",
+            Label1 = "Listen", Link1 = "https://example.org", Label2 = "Join", Link2 = "https://example.org/join"
+        };
+        var now = DateTimeOffset.FromUnixTimeSeconds(1760000000);
+        var full = draft.Compose(now);
+        Require(full.Start == now && full.End == null && full.State == draft.State, "elapsed time and state");
+        foreach (ActivityType type in Enum.GetValues<ActivityType>())
+        foreach (StatusDisplayType display in Enum.GetValues<StatusDisplayType>())
+        {
+            var p = draft with { Type = type, Display = display, Size = "", Capacity = "", Clock = ClockMode.None };
+            var a = p.Compose(now);
+            Require(a.Type == type && a.StatusDisplay == display && a.Party == null && a.Start == null, "activity type and display");
+        }
+        foreach (string minutes in new[] { "1", "60", "10080" })
+        {
+            var a = (draft with { Clock = ClockMode.Countdown, Minutes = minutes }).Compose(now);
+            Require(a.Start == now && a.End == now.AddMinutes(int.Parse(minutes)), "countdown bounds");
+        }
+        var range = (draft with { Clock = ClockMode.Custom, Start = "2026-03-01 09:00", End = "2026-03-01 11:00" }).Compose(now);
+        Require(range.End - range.Start == TimeSpan.FromHours(2), "custom date interval");
+        Require((draft with { Name = new string('é', 64) }).Compose(now).Name!.Length == 64, "UTF-8 boundary");
+        Require((draft with { Size = "1", Capacity = "1" }).Compose(now).Party?.Size == 1, "full party valid");
+        Require((draft with { Size = "1", Capacity = "10000" }).Compose(now).Party?.Capacity == 10000, "maximum capacity");
+        Console.WriteLine($"PASS mapping and boundaries ({count})");
+
+        int opened = 0;
+        await using var offline = new Session(new() { Transport = _ => { opened++; throw new IOException("offline"); } });
+        foreach (var bad in new[]
+        {
+            draft with { ApplicationId = "" }, draft with { ApplicationId = "-1" }, draft with { ApplicationId = "abc" },
+            draft with { ApplicationId = new string('0', 18) }, draft with { ApplicationId = new string('9', 21) },
+            draft with { State = "" }, draft with { DetailsUrl = "file:///x" }, draft with { Large = "" },
+            draft with { Large = @"C:\example.png" }, draft with { LargeUrl = "bad" }, draft with { SmallUrl = "https://a:b@example.org" },
+            draft with { Name = new string('é',65) }, draft with { Label1 = "" }, draft with { Label2 = new string('a',33) },
+            draft with { Link1 = "" }, draft with { Link2 = "http://bad url" }, draft with { Size = "0" },
+            draft with { Size = "-1" }, draft with { Size = "5" }, draft with { Size = "1.5" }, draft with { Capacity = "10001" },
+            draft with { Clock = ClockMode.Custom, Start = "2026-01-01 10:00", End = "2026-01-01 09:00" },
+            draft with { Clock = ClockMode.Custom, Start = "invalid" }, draft with { Clock = ClockMode.Custom },
+            draft with { Clock = ClockMode.Countdown, Minutes = "0" }, draft with { Clock = ClockMode.Countdown, Minutes = "10081" },
+            draft with { Type = ActivityType.Watching }, draft with { Type = ActivityType.Competing, Size = "", Capacity = "" }
+        }) await Refuses<ArgumentException>(() => offline.ApplyAsync(bad), "invalid draft");
+        Require(opened == 0, "validation precedes connection");
+        for (int i = 0; i < 2; i++) await Refuses<IOException>(() => offline.ApplyAsync(draft), "offline");
+        Require(opened == 2 && !offline.Live && offline.Published == null, "retry after offline");
+        Console.WriteLine("PASS 28 invalid drafts and offline retry");
+
+        await TestStorage();
+        await using var peer = new DiscordPeer();
+        await using var session = new Session(peer.Options);
+        var publish = session.ApplyAsync(draft);
+        await peer.Ready(draft.ApplicationId);
+        Require(!session.Live && session.Published == null, "no live claim before acknowledgement");
+        await Refuses<InvalidOperationException>(() => session.ApplyAsync(draft), "overlap");
+        var wire = await peer.Activity();
+        await publish;
+        Require(session.Live && session.Published == draft, "acknowledged draft promoted");
+        Require(wire.GetProperty("name").GetString() == draft.Name && wire.GetProperty("details").GetString() == draft.Details &&
+            wire.GetProperty("state").GetString() == draft.State && wire.GetProperty("type").GetInt32() == 0 &&
+            wire.GetProperty("status_display_type").GetInt32() == 1, "text and display payload");
+        Require(wire.GetProperty("details_url").GetString() == draft.DetailsUrl && wire.GetProperty("state_url").GetString() == draft.StateUrl,
+            "text links");
+        var art = wire.GetProperty("assets");
+        Require(art.GetProperty("large_image").GetString() == draft.Large && art.GetProperty("small_image").GetString() == draft.Small &&
+            art.GetProperty("large_text").GetString() == draft.LargeText && art.GetProperty("small_text").GetString() == draft.SmallText &&
+            art.GetProperty("large_url").GetString() == draft.LargeUrl && art.GetProperty("small_url").GetString() == draft.SmallUrl, "artwork fields");
+        Require(wire.GetProperty("buttons").GetArrayLength() == 2 && wire.GetProperty("buttons")[1].GetProperty("url").GetString() == draft.Link2,
+            "two buttons");
+        Require(wire.GetProperty("party").GetProperty("size").GetRawText() == "[2,4]", "party count");
+        var changed = draft with { State = "Private edit" };
+        Require(session.Published == draft, "draft stays local");
+        var rejected = session.ApplyAsync(changed);
+        await peer.Activity(true);
+        await Refuses<DiscordRpcException>(() => rejected, "rejected update");
+        Require(session.Published == draft && session.Live, "rejection retains acknowledged snapshot");
+        var update = session.ApplyAsync(changed);
+        var next = await peer.Activity();
+        await update;
+        Require(next.GetProperty("state").GetString() == changed.State && session.Published == changed, "update acknowledged");
+        Require(wire.GetProperty("timestamps").GetRawText() == next.GetProperty("timestamps").GetRawText(), "update preserves timer");
+        var stop = session.StopAsync();
+        Require((await peer.Activity()).ValueKind is JsonValueKind.Null or JsonValueKind.Undefined, "clear frame removes activity");
+        await stop.WaitAsync(TimeSpan.FromSeconds(5));
+        await session.StopAsync();
+        Require(!session.Live && session.Published == null && session.Started == null, "stop detaches and resets");
+        await session.DisposeAsync();
+        await Refuses<ObjectDisposedException>(() => session.ApplyAsync(draft), "reopening a disposed session");
+        Console.WriteLine("PASS DiscordPresenceSharp named pipe set, reject, retry, update, clear and disposal");
+        Console.WriteLine($"PASS {count} checks. Sampled with local files and a private IPC endpoint.");
+    }
+
+    private static async Task TestStorage()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine("artifacts", "checks", Guid.NewGuid().ToString("N")));
+        try
+        {
+            string path = Path.Combine(dir.FullName, "library.json"), export = Path.Combine(dir.FullName, "export.json");
+            var store = new LibraryStore(path);
+            var data = store.Load(out var warning);
+            Require(warning == null && data.Selected == 0 && data.Profiles.Count == 1, "first run");
+            data.Add(data.Current);
+            Require(data.Selected == 1 && data.Current.Profile == "After hours (2)", "unique duplicate selected");
+            data.Current = data.Current with { Details = "Persistent draft" };
+            data.Sounds = false;
+            data.StartInTray = true;
+            store.Save(data);
+            var roundTrip = store.Load(out warning);
+            Require(roundTrip.Current == data.Current && !roundTrip.Sounds && roundTrip.StartInTray, "settings and selected draft restored");
+            LibraryStore.Export(export, data.Current);
+            Require(LibraryStore.Import(export) == data.Current, "profile export round trip");
+            data.Remove();
+            data.Remove();
+            Require(data.Profiles.Count == 1 && data.Selected == 0 && data.Current.Name == "", "last profile yields empty draft");
+            foreach (var invalid in new[] { "{", "null", """{"Profiles":[null]}""", """{"Selected":99}""", """{"Profiles":[]}""",
+                """{"Profiles":[{"Name":null}]}""", """{"Theme":9}""" })
+            {
+                File.WriteAllText(path, invalid);
+                var reset = store.Load(out warning);
+                Require(warning != null && reset.Selected == 0 && reset.Profiles.Count == 1 &&
+                    dir.GetFiles("*.unreadable-*").Any(f => File.ReadAllText(f.FullName) == invalid), "invalid library preserved");
+            }
+            File.WriteAllText(export, "{}");
+            await Refuses<InvalidDataException>(() => Task.Run(() => LibraryStore.Import(export)), "non-profile JSON");
+            var blocked = new LibraryStore(Path.Combine(export, "file.json"));
+            await Refuses<IOException>(() => Task.Run(() => blocked.Save(data)), "unwritable save");
+            Require(data.Current.Profile == "My presence", "failed write retains draft");
+            Console.WriteLine("PASS profile persistence, export, backup and failed save");
+        }
+        finally
+        {
+            foreach (var file in dir.GetFiles()) file.Delete();
+            dir.Delete();
+        }
+    }
+}
