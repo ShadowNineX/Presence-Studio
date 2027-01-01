@@ -123,8 +123,8 @@
                                             <TextBlock x:Name="PreviewTimer" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource Signal}" FontWeight="SemiBold"/>
                                         </StackPanel>
                                     </Grid>
-                                    <Border x:Name="PreviewButton1" Background="{ThemeResource ControlFillColorDefaultBrush}" CornerRadius="6" Padding="6"><TextBlock x:Name="Caption1" TextAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/></Border>
-                                    <Border x:Name="PreviewButton2" Background="{ThemeResource ControlFillColorDefaultBrush}" CornerRadius="6" Padding="6"><TextBlock x:Name="Caption2" TextAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/></Border>
+                                    <Border x:Name="PreviewButton1" Background="{ThemeResource PreviewAction}" CornerRadius="6" Padding="6"><TextBlock x:Name="Caption1" TextAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/></Border>
+                                    <Border x:Name="PreviewButton2" Background="{ThemeResource PreviewAction}" CornerRadius="6" Padding="6"><TextBlock x:Name="Caption2" TextAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/></Border>
                                 </StackPanel>
                             </StackPanel>
                         </Border>

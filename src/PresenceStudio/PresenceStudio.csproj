@@ -25,4 +25,11 @@
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <ProjectReference Include="..\PresenceStudio.Core\PresenceStudio.Core.csproj" />
   </ItemGroup>
+  <!-- Unpackaged WinUI emits its compiled views and resource index outside the SDK publish list. -->
+  <Target Name="PublishStudioViews" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <StudioView Include="@(ApplicationDefinition->'$(TargetDir)%(Filename).xbf');@(Page->'$(TargetDir)%(Filename).xbf');$(TargetDir)$(AssemblyName).pri" />
+      <ResolvedFileToPublish Include="@(StudioView)" RelativePath="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>

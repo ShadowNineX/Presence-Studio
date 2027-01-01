@@ -13,6 +13,7 @@
                     <SolidColorBrush x:Key="Ground" Color="#16191F"/>
                     <SolidColorBrush x:Key="Pane" Color="#1C2028"/>
                     <SolidColorBrush x:Key="Surface" Color="#272E39"/>
+                    <SolidColorBrush x:Key="PreviewAction" Color="#3B4657"/>
                     <SolidColorBrush x:Key="Signal" Color="#77E0CD"/>
                     <SolidColorBrush x:Key="SelectorBarItemPillFill" Color="#77E0CD"/>
                     <SolidColorBrush x:Key="OnSignal" Color="#092725"/>
@@ -25,6 +26,7 @@
                     <SolidColorBrush x:Key="Ground" Color="#F8FAFC"/>
                     <SolidColorBrush x:Key="Pane" Color="#EBEFF5"/>
                     <SolidColorBrush x:Key="Surface" Color="White"/>
+                    <SolidColorBrush x:Key="PreviewAction" Color="#E4EBF3"/>
                     <SolidColorBrush x:Key="Signal" Color="#056C63"/>
                     <SolidColorBrush x:Key="SelectorBarItemPillFill" Color="#056C63"/>
                     <SolidColorBrush x:Key="OnSignal" Color="White"/>
@@ -34,6 +36,7 @@
                     <StaticResource x:Key="Ground" ResourceKey="SystemControlBackgroundAltHighBrush"/>
                     <StaticResource x:Key="Pane" ResourceKey="SystemControlBackgroundAltHighBrush"/>
                     <StaticResource x:Key="Surface" ResourceKey="SystemControlBackgroundAltHighBrush"/>
+                    <StaticResource x:Key="PreviewAction" ResourceKey="SystemControlBackgroundAltHighBrush"/>
                     <StaticResource x:Key="Signal" ResourceKey="SystemControlHighlightAccentBrush"/>
                     <StaticResource x:Key="OnSignal" ResourceKey="SystemControlForegroundChromeWhiteBrush"/>
                     <StaticResource x:Key="Muted" ResourceKey="SystemControlForegroundBaseHighBrush"/>

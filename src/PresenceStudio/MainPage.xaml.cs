@@ -17,6 +17,7 @@ public sealed partial class MainPage : Page
     private readonly DispatcherTimer pulse = new() { Interval = TimeSpan.FromSeconds(1) };
     private static readonly ActivityType[] Types = Enum.GetValues<ActivityType>();
     private bool loading = true, busy, dirty, readOnly, quitting;
+    private string? validationError;
     private DateTimeOffset opened = DateTimeOffset.UtcNow;
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? restoring;
@@ -160,6 +161,12 @@ public sealed partial class MainPage : Page
             Display = (StatusDisplayType)Display.SelectedIndex,
             Clock = (ClockMode)Clock.SelectedIndex
         };
+        if (validationError != null && validationError == Notice.Message)
+        {
+            try { Data.Current.Compose(DateTimeOffset.UtcNow); validationError = null; }
+            catch (ArgumentException ex) { validationError = ex.Message; }
+            Notice.IsOpen = validationError == Notice.Message;
+        }
         RefreshPreview();
         ScheduleSave();
     }
@@ -342,6 +349,7 @@ public sealed partial class MainPage : Page
             Host.Restore();
             if (ex is ArgumentException && !stop)
             {
+                validationError = ex.Message;
                 if (ex.Message.Contains("Application ID", StringComparison.Ordinal))
                 {
                     Tabs.SelectedItem = Tabs.Items[0];
