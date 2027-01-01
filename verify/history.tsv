@@ -50,3 +50,48 @@ ts	id	event	commit	hash	note	result
 2027-01-01T11:07:24Z	native	run	1ea1fc7	986fe18739938335	exit 0, 17.1 s	holds
 2027-01-01T11:08:18Z	native	mutate	1ea1fc7	986fe18739938335	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/native.txt	killed 1 of 1
 2027-01-01T11:08:18Z	native	sync	1ea1fc7	986fe18739938335	Reread the default Theme and WinUI resource changes. Startup now follows Windows, with consent and IPC behavior unchanged.	holds
+2027-01-01T11:14:08Z	native	run	6b43294	66f096cefb3040ae	exit 0, 17.2 s	holds
+2027-01-01T11:15:02Z	native	mutate	6b43294	66f096cefb3040ae	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/native.txt	killed 1 of 1
+2027-01-01T11:15:02Z	native	sync	6b43294	66f096cefb3040ae	Reviewed stable profile IDs, post-READY timer origin, validation, queued clear, and failed resume write handling. Rechecked through the real IPC client and Windows smoke test.	holds
+2027-01-01T11:15:02Z	library	run	6b43294	486afab4f6a0893b	exit 0, 5.4 s	holds
+2027-01-01T11:15:15Z	library	mutate	6b43294	486afab4f6a0893b	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/library.txt	killed 1 of 1
+2027-01-01T11:15:15Z	library	sync	6b43294	486afab4f6a0893b	Reviewed stable profile IDs, post-READY timer origin, validation, queued clear, and failed resume write handling. Rechecked through the real IPC client and Windows smoke test.	holds
+2027-01-01T11:15:15Z	privacy	run	6b43294	486afab4f6a0893b	exit 0, 5.2 s	holds
+2027-01-01T11:15:28Z	privacy	mutate	6b43294	486afab4f6a0893b	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/privacy.txt	killed 1 of 1
+2027-01-01T11:15:28Z	privacy	sync	6b43294	486afab4f6a0893b	Reviewed stable profile IDs, post-READY timer origin, validation, queued clear, and failed resume write handling. Rechecked through the real IPC client and Windows smoke test.	holds
+2027-01-01T11:15:28Z	system	run	6b43294	ed5de100638b7d15	exit 0, 5.1 s	holds
+2027-01-01T11:15:43Z	system	mutate	6b43294	ed5de100638b7d15	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/system.txt	killed 1 of 1
+2027-01-01T11:15:43Z	system	sync	6b43294	ed5de100638b7d15	Reviewed stable profile IDs, post-READY timer origin, validation, queued clear, and failed resume write handling. Rechecked through the real IPC client and Windows smoke test.	holds
+2027-01-01T11:15:43Z	publish	run	6b43294	acb4b8bd86d280f7	exit 0, 5.1 s	holds
+2027-01-01T11:15:58Z	publish	mutate	6b43294	acb4b8bd86d280f7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/publish.txt	killed 1 of 1
+2027-01-01T11:15:58Z	publish	sync	6b43294	acb4b8bd86d280f7	Reviewed stable profile IDs, post-READY timer origin, validation, queued clear, and failed resume write handling. Rechecked through the real IPC client and Windows smoke test.	holds
+2027-01-01T11:15:58Z	guard	run	6b43294	4fda3fa12a7d1293	exit 0, 5.2 s	holds
+2027-01-01T11:16:11Z	guard	mutate	6b43294	4fda3fa12a7d1293	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/guard.txt	killed 1 of 1
+2027-01-01T11:16:11Z	guard	sync	6b43294	4fda3fa12a7d1293	Reviewed stable profile IDs, post-READY timer origin, validation, queued clear, and failed resume write handling. Rechecked through the real IPC client and Windows smoke test.	holds
+2027-01-01T11:16:11Z	payload	run	6b43294	4fda3fa12a7d1293	exit 0, 5.2 s	holds
+2027-01-01T11:16:24Z	payload	mutate	6b43294	4fda3fa12a7d1293	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/payload.txt	killed 1 of 1
+2027-01-01T11:16:24Z	payload	sync	6b43294	4fda3fa12a7d1293	Reviewed stable profile IDs, post-READY timer origin, validation, queued clear, and failed resume write handling. Rechecked through the real IPC client and Windows smoke test.	holds
+2027-01-01T11:16:24Z	wait	run	6b43294	acb4b8bd86d280f7	exit 0, 5.2 s	holds
+2027-01-01T11:16:36Z	wait	mutate	6b43294	acb4b8bd86d280f7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/wait.txt	killed 1 of 1
+2027-01-01T11:16:37Z	wait	sync	6b43294	acb4b8bd86d280f7	Reviewed stable profile IDs, post-READY timer origin, validation, queued clear, and failed resume write handling. Rechecked through the real IPC client and Windows smoke test.	holds
+2027-01-01T11:20:33Z	library	run	18ed096	60cb398e18902dc2	exit 0, 5.5 s	holds
+2027-01-01T11:20:46Z	library	mutate	18ed096	60cb398e18902dc2	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/library.txt	killed 1 of 1
+2027-01-01T11:20:46Z	library	sync	18ed096	60cb398e18902dc2	Reviewed withdrawal before READY and profile ID validation. Both regressions now pass with private IPC and local JSON.	holds
+2027-01-01T11:20:46Z	publish	run	18ed096	ae9685db64b96aba	exit 0, 5.2 s	holds
+2027-01-01T11:21:01Z	publish	mutate	18ed096	ae9685db64b96aba	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/publish.txt	killed 1 of 1
+2027-01-01T11:21:01Z	publish	sync	18ed096	ae9685db64b96aba	Reviewed withdrawal before READY and profile ID validation. Both regressions now pass with private IPC and local JSON.	holds
+2027-01-01T11:21:01Z	guard	run	18ed096	4fda3fa12a7d1293	exit 0, 5.2 s	holds
+2027-01-01T11:21:14Z	guard	mutate	18ed096	4fda3fa12a7d1293	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/guard.txt	killed 1 of 1
+2027-01-01T11:21:14Z	guard	sync	18ed096	4fda3fa12a7d1293	Reviewed withdrawal before READY and profile ID validation. Both regressions now pass with private IPC and local JSON.	holds
+2027-01-01T11:21:14Z	payload	run	18ed096	4fda3fa12a7d1293	exit 0, 5.2 s	holds
+2027-01-01T11:21:26Z	payload	mutate	18ed096	4fda3fa12a7d1293	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/payload.txt	killed 1 of 1
+2027-01-01T11:21:26Z	payload	sync	18ed096	4fda3fa12a7d1293	Reviewed withdrawal before READY and profile ID validation. Both regressions now pass with private IPC and local JSON.	holds
+2027-01-01T11:21:27Z	privacy	run	18ed096	60cb398e18902dc2	exit 0, 5.2 s	holds
+2027-01-01T11:21:39Z	privacy	mutate	18ed096	60cb398e18902dc2	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/privacy.txt	killed 1 of 1
+2027-01-01T11:21:40Z	privacy	sync	18ed096	60cb398e18902dc2	Reviewed withdrawal before READY and profile ID validation. Both regressions now pass with private IPC and local JSON.	holds
+2027-01-01T11:21:40Z	wait	run	18ed096	ae9685db64b96aba	exit 0, 5.2 s	holds
+2027-01-01T11:21:52Z	wait	mutate	18ed096	ae9685db64b96aba	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/wait.txt	killed 1 of 1
+2027-01-01T11:21:53Z	wait	sync	18ed096	ae9685db64b96aba	Reviewed withdrawal before READY and profile ID validation. Both regressions now pass with private IPC and local JSON.	holds
+2027-01-01T11:21:53Z	system	run	18ed096	fddab6f196eb4290	exit 0, 5.3 s	holds
+2027-01-01T11:22:08Z	system	mutate	18ed096	fddab6f196eb4290	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/system.txt	killed 1 of 1
+2027-01-01T11:22:08Z	system	sync	18ed096	fddab6f196eb4290	Reviewed withdrawal before READY and profile ID validation. Both regressions now pass with private IPC and local JSON.	holds

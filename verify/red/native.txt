@@ -2,24 +2,24 @@
 # command: dotnet publish src/PresenceStudio -c Release -o artifacts/smoke && pwsh -NoProfile -File tests/Smoke.ps1 -App artifacts/smoke/PresenceStudio.exe
 # defect: src/PresenceStudio/MainPage.xaml.cs:104 edit: Drop restored details on relaunch
 # exit: 1
-# digest: e53d03687e760765
+# digest: e1dfd3d007aa37ba
 FAIL  native. a planted defect made the check fail at src/PresenceStudio/MainPage.xaml.cs:104: edit: Drop restored details on relaunch (exit 1)
 Determining projects to restore...
   All projects are up-to-date for restore.
   PresenceStudio.Core -> <project>\src\PresenceStudio.Core\bin\Release\net11.0\PresenceStudio.Core.dll
   PresenceStudio -> <project>\src\PresenceStudio\bin\Release\net11.0-windows10.0.26100.0\win-x64\PresenceStudio.dll
   PresenceStudio -> <project>\artifacts\smoke\
-Set value on txt-editdetails-967f
-Invoked btn-settings-9662 via InvokePattern
-Invoked btn-uisounds-96a2 via TogglePattern
-Invoked btn-startintray-96aa via TogglePattern
-Invoked btn-minimizetotray-96ad via TogglePattern
-Invoked btn-closebutton-96bb via InvokePattern
-Invoked btn-minimize-14ab via InvokePattern
-Invoked btn-settings-9662 via InvokePattern
-Invoked btn-secondarybutton-96da via InvokePattern
-Invoked btn-settings-9458 via InvokePattern
-Invoked btn-secondarybutton-94ae via InvokePattern
+Set value on txt-editdetails-1da3
+Invoked btn-settings-1d86 via InvokePattern
+Invoked btn-uisounds-1dc6 via TogglePattern
+Invoked btn-startintray-1dce via TogglePattern
+Invoked btn-minimizetotray-1dd1 via TogglePattern
+Invoked btn-closebutton-1ddf via InvokePattern
+Invoked btn-minimize-f155 via InvokePattern
+Invoked btn-settings-1d86 via InvokePattern
+Invoked btn-secondarybutton-1dfe via InvokePattern
+Invoked btn-settings-043a via InvokePattern
+Invoked btn-secondarybutton-0490 via InvokePattern
 Exception: <project>\tests\Smoke.ps1:68
 Line |
   68 |      if (!$restored) { throw 'Draft did not survive restart.' }
