@@ -141,3 +141,6 @@ ts	id	event	commit	hash	note	result
 2027-01-01T12:02:17Z	native	run	4c5ad55	d7851bcf4e541b0c	exit 0, 31 s	holds
 2027-01-01T12:03:56Z	native	mutate	4c5ad55	d7851bcf4e541b0c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/native.txt	killed 1 of 1
 2027-01-01T12:03:56Z	native	sync	4c5ad55	d7851bcf4e541b0c	Reviewed exact GitHub repository and digest gate plus the verified single-EXE workflow. Offline update and recovery tests kept drafts through both restarts.	holds
+2027-01-01T12:07:40Z	native	run	aa3bd7d	208453072e012093	exit 0, 31.2 s	holds
+2027-01-01T12:09:18Z	native	mutate	aa3bd7d	208453072e012093	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/native.txt	killed 1 of 1
+2027-01-01T12:09:18Z	native	sync	aa3bd7d	208453072e012093	Reviewed recurring notification checks and whitespace-safe caption rendering. The portable workflow retains a draft after closing or hiding.	holds
