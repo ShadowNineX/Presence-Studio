@@ -1,15 +1,11 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.Win32;
 
 namespace PresenceStudio;
 
 public sealed partial class MainPage
 {
-    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string AppName = "Presence Studio";
-
     private async void ShowSettings(object sender, RoutedEventArgs e)
     {
         var dialog = new ContentDialog
@@ -43,7 +39,7 @@ public sealed partial class MainPage
             Text = "Accent colors follow Windows Settings › Personalization › Colors.",
             TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .8
         });
-        void Toggle(string name, bool value, Action<bool> update, string? hint = null)
+        ToggleSwitch Toggle(string name, bool value, Action<bool>? update, string? hint = null)
         {
             var row = new Grid { ColumnSpacing = 16 };
             row.ColumnDefinitions.Add(new());
@@ -54,42 +50,42 @@ public sealed partial class MainPage
                 { Text = hint, FontSize = 12, TextWrapping = TextWrapping.Wrap, Opacity = .8 });
             var toggle = new ToggleSwitch { IsOn = value, MinWidth = 0, OnContent = "", OffContent = "" };
             AutomationProperties.SetName(toggle, name);
-            bool revert = false;
             toggle.Toggled += (_, _) =>
             {
-                if (revert) return;
-                try
-                {
-                    update(toggle.IsOn);
-                    ScheduleSave();
-                }
-                catch (Exception)
-                {
-                    Issue("Windows blocked the startup change. Check your sign-in permissions.");
-                    revert = true;
-                    toggle.IsOn = !toggle.IsOn;
-                    revert = false;
-                }
+                if (update == null) return;
+                update(toggle.IsOn);
+                ScheduleSave();
             };
             Grid.SetColumn(toggle, 1);
             row.Children.Add(labels);
             row.Children.Add(toggle);
             panel.Children.Add(row);
+            return toggle;
         }
         Toggle("UI sounds", Data.Sounds, on => { Data.Sounds = on; Host.ApplySettings(); });
-        bool start = false;
-        try
+        var startup = Toggle("Start with Windows", false, null, "Open Presence Studio when you sign in.");
+        startup.IsEnabled = false;
+        dialog.Opened += async (_, _) =>
         {
-            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-            start = key?.GetValue(AppName) is string;
-        }
-        catch (Exception) { Issue("Windows startup settings couldn’t be read."); }
-        Toggle("Start with Windows", start, on =>
+            try
+            {
+                startup.IsOn = await WindowsRelease.StartsAtLoginAsync();
+                startup.IsEnabled = true;
+            }
+            catch { Issue("Windows startup settings couldn’t be read."); }
+        };
+        startup.Toggled += async (_, _) =>
         {
-            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (on) key.SetValue(AppName, $"\"{Environment.ProcessPath}\"");
-            else key.DeleteValue(AppName, false);
-        }, "Open Presence Studio when you sign in.");
+            if (!startup.IsEnabled) return;
+            startup.IsEnabled = false;
+            try { await WindowsRelease.SetStartupAsync(startup.IsOn); }
+            catch
+            {
+                startup.IsOn = !startup.IsOn;
+                Issue("Windows blocked the change. Check Apps › Startup in Windows Settings.");
+            }
+            finally { startup.IsEnabled = true; }
+        };
         Toggle("Start in tray", Data.StartInTray, on => Data.StartInTray = on,
             "Launch hidden. Click the tray icon to reopen.");
         Toggle("Minimize to tray", Data.MinimizeToTray, on => Data.MinimizeToTray = on);
@@ -101,9 +97,22 @@ public sealed partial class MainPage
             Data.Remember(clearing ? null : session.Published);
             if (!on) restoring?.Cancel();
         }, "Restore the last shared activity on launch. Clear it to stop resuming.");
+        Action? unsubscribe = null;
+        string version = WindowsRelease.Version.ToString(3);
+        if (WindowsRelease.Installed != null)
+        {
+            Toggle("Automatic updates", Data.AutomaticUpdates, on =>
+            {
+                Data.AutomaticUpdates = on;
+                if (!on) scheduledCheck?.Cancel();
+                else _ = CheckForUpdatesAsync(automatic: true);
+            }, "Check GitHub at launch and every six hours. Apply updates on the next launch.");
+            unsubscribe = AddUpdateControls(panel);
+        }
+        else version += " portable";
         panel.Children.Add(new TextBlock
         {
-            Text = "Presence Studio 1.0   ·   DiscordPresenceSharp 0.2.2\nProfiles stay on this PC. Exports include your Application ID and links.",
+            Text = $"Presence Studio {version}   ·   DiscordPresenceSharp 0.2.2\nProfiles stay on this PC. Exports include your Application ID and links.",
             TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .8, Margin = new(0, 8, 0, 0)
         });
         var viewport = new ScrollViewer
@@ -123,7 +132,7 @@ public sealed partial class MainPage
         dialog.Content = viewport;
         ContentDialogResult result;
         try { result = await dialog.ShowAsync(); }
-        finally { root.Changed -= SizeSettings; }
+        finally { root.Changed -= SizeSettings; unsubscribe?.Invoke(); }
         Save();
         if (result == ContentDialogResult.Secondary) Host.Quit();
     }

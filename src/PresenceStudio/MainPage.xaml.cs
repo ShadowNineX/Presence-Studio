@@ -52,6 +52,7 @@ public sealed partial class MainPage : Page
                 RefreshStatus();
         };
         pulse.Start();
+        _ = WatchReleasesAsync(lifetime.Token);
     }
 
     private void LayoutChanged(object sender, SizeChangedEventArgs e)
@@ -439,6 +440,7 @@ public sealed partial class MainPage : Page
         pulse.Stop();
         saveTimer.Stop();
         lifetime.Cancel();
+        if (updateTask != null) await updateTask;
         try { await session.DisposeAsync(); }
         catch (Exception ex) when (ex is IOException or OperationCanceledException or TimeoutException) { }
         lifetime.Dispose();

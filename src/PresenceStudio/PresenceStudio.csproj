@@ -8,6 +8,7 @@
     <Product>Presence Studio</Product>
     <Title>Presence Studio</Title>
     <Version>1.0.0</Version>
+    <ReleaseRepository Condition="'$(ReleaseRepository)' == ''">ShadowNineX/Presence-Studio</ReleaseRepository>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
     <WinUISDKReferences>false</WinUISDKReferences>
@@ -21,6 +22,7 @@
   <ItemGroup>
     <Content Include="Assets\AppIcon.ico;Assets\Signal.png;Assets\Dusk.svg" CopyToOutputDirectory="PreserveNewest" />
     <Manifest Include="$(ApplicationManifest)" />
+    <AssemblyMetadata Include="ReleaseRepository" Value="$(ReleaseRepository)" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <ProjectReference Include="..\PresenceStudio.Core\PresenceStudio.Core.csproj" />

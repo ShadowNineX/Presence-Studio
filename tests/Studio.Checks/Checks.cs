@@ -103,6 +103,7 @@ internal static class Checks
         Console.WriteLine("PASS 28 invalid drafts and offline retry");
 
         await TestStorage();
+        await UpdateChecks.Run();
         await TestWithdrawBeforeReady(draft);
         await TestPendingClear(draft);
         await using var peer = new DiscordPeer();
@@ -214,6 +215,7 @@ internal static class Checks
             Require(data.Selected == 1 && data.Current.Profile == "After hours (2)", "unique duplicate selected");
             data.Current = data.Current with { Details = "Persistent draft" };
             data.Sounds = false;
+            data.AutomaticUpdates = false;
             data.StartInTray = true;
             Require(data.LaunchHidden(true, false) && !data.LaunchHidden(false, false) && !data.LaunchHidden(true, true),
                 "start hidden only when the tray is available and the library loaded");
@@ -225,6 +227,7 @@ internal static class Checks
             store.Save(data);
             var roundTrip = store.Load(out warning);
             Require(roundTrip.Current == data.Current && !roundTrip.Sounds && roundTrip.StartInTray, "settings and selected draft restored");
+            Require(!roundTrip.AutomaticUpdates, "update opt-out persists");
             Require(roundTrip.Resume?.Details == "Persistent draft", "resume excludes private edits");
             roundTrip.Remember(null);
             Require(roundTrip.Resume == null, "clear removes resume data");

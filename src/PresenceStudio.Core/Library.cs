@@ -15,6 +15,7 @@ public sealed class Library
     public bool MinimizeToTray { get; set; }
     public bool StartInTray { get; set; }
     public bool AutoApply { get; set; }
+    public bool AutomaticUpdates { get; set; } = true;
     public Presence? Resume { get; set; }
     public int Theme { get; set; }
 

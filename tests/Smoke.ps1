@@ -19,6 +19,12 @@ function Wait-StudioState([scriptblock]$condition, [string]$description) {
     throw "Timeout waiting for $description"
 }
 function Invoke-StudioAction([string]$control) {
+    winapp ui wait-for $control -a $instance.Id --timeout 4000 | Out-Null
+    if ($LASTEXITCODE) { throw "Cannot find $control." }
+    if ($control -in 'UI sounds', 'Start in tray', 'Minimize to tray') {
+        winapp ui scroll-into-view $control -a $instance.Id | Out-Null
+        Start-Sleep -Milliseconds 250
+    }
     winapp ui invoke $control -a $instance.Id
     if ($LASTEXITCODE) { throw "Cannot use $control." }
     Start-Sleep -Milliseconds 400
@@ -70,6 +76,16 @@ try {
     [IO.Directory]::Delete([IO.Path]::GetFullPath($directory))
     Write-Output 'PASS published launch, mute setting, minimize, close, single instance, hidden start, restore, persistence and quit'
 } finally {
+    # Leave the desktop usable even if an intermediate assertion fails.
+    if ($instance -and !$instance.HasExited) {
+        try {
+            $instance.Refresh()
+            if ($instance.MainWindowHandle -eq 0) { Restore-StudioWindow }
+            winapp ui invoke 'Quit app' -a $instance.Id *> $null
+            if ($LASTEXITCODE) { Close-StudioWindow }
+            else { $null = $instance.WaitForExit(8000) }
+        } catch { Write-Warning 'Close the isolated test instance through Settings.' }
+    }
     $env:PRESENCE_STUDIO_DATA = $oldData
     $env:PRESENCE_STUDIO_SILENT = $oldSound
 }
