@@ -80,6 +80,7 @@ internal static class Checks
         Console.WriteLine("PASS 28 invalid drafts and offline retry");
 
         await TestStorage();
+        await TestWithdrawBeforeReady(draft);
         await TestPendingClear(draft);
         await using var peer = new DiscordPeer();
         await using var session = new Session(peer.Options);
@@ -122,6 +123,21 @@ internal static class Checks
         await Refuses<ObjectDisposedException>(() => session.ApplyAsync(draft), "reopening a disposed session");
         Console.WriteLine("PASS DiscordPresenceSharp named pipe set, reject, retry, update, clear and disposal");
         Console.WriteLine($"PASS {count} checks. Sampled with local files and a private IPC endpoint.");
+    }
+
+    private static async Task TestWithdrawBeforeReady(Presence draft)
+    {
+        foreach (bool restore in new[] { false, true })
+        {
+            await using var peer = new DiscordPeer();
+            await using var session = new Session(peer.Options);
+            var publish = session.ApplyAsync(draft, waitForDiscord: restore);
+            await peer.Handshake(draft.ApplicationId);
+            await session.StopAsync().WaitAsync(TimeSpan.FromSeconds(2));
+            await Refuses<OperationCanceledException>(() => publish, "withdrew draft before READY");
+            Require(await peer.ClosedWithoutSending() && session.Published == null && session.Pending == null,
+                "withdrawn draft never sent");
+        }
     }
 
     private static async Task TestPendingClear(Presence draft)
@@ -202,11 +218,24 @@ internal static class Checks
             }
             LibraryStore.Export(export, data.Current);
             Require(LibraryStore.Import(export) == data.Current, "profile export round trip");
+            data.Resume = data.Current with { ProfileId = Guid.NewGuid() };
+            store.Save(data);
+            var stale = store.Load(out warning);
+            Require(warning != null && stale.Resume == null && stale.Current == data.Current,
+                "mismatched explicit IDs keep the draft but cannot resume by name");
+            File.WriteAllText(path, """{"Profiles":[{"Profile":"Legacy"}],"AutoApply":true,"Resume":{"Profile":"Legacy","State":"Old"}}""");
+            var legacy = store.Load(out warning);
+            Require(warning == null && legacy.Current.ProfileId == legacy.Resume?.ProfileId && legacy.Resume?.State == "Old",
+                "unique legacy pair migrates");
+            File.WriteAllText(path, """{"Profiles":[{"Profile":"A"},{"Profile":"A"}],"AutoApply":true,"Resume":{"Profile":"A"}}""");
+            var ambiguous = store.Load(out warning);
+            Require(warning != null && ambiguous.Resume == null && ambiguous.Profiles.Count == 2, "ambiguous legacy pair stays private");
             data.Remove();
             data.Remove();
             Require(data.Profiles.Count == 1 && data.Selected == 0 && data.Current.Name == "", "last profile yields empty draft");
             foreach (var invalid in new[] { "{", "null", """{"Profiles":[null]}""", """{"Selected":99}""", """{"Profiles":[]}""",
-                """{"Profiles":[{"Name":null}]}""", """{"Theme":9}""" })
+                """{"Profiles":[{"Name":null}]}""", """{"Profiles":[{}],"Theme":9}""",
+                """{"AutoApply":true,"Resume":{"Profile":"After hours"}}""" })
             {
                 File.WriteAllText(path, invalid);
                 var reset = store.Load(out warning);

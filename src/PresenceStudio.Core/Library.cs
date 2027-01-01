@@ -7,6 +7,7 @@ namespace PresenceStudio.Core;
 public sealed class Library
 {
     public const int Limit = 100;
+    [JsonRequired]
     public List<Presence> Profiles { get; set; } = [Presence.Example];
     public int Selected { get; set; }
     public bool Sounds { get; set; } = true;
@@ -60,16 +61,17 @@ public sealed class LibraryStore(string path)
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
+        AllowDuplicateProperties = false,
         RespectNullableAnnotations = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private static T Read<T>(string file)
+    private static JsonDocument Read(string file)
     {
         using var stream = File.OpenRead(file);
         if (stream.Length > 4_000_000) throw new InvalidDataException("This file is larger than 4 MB.");
-        return JsonSerializer.Deserialize<T>(stream, Options) ?? throw new InvalidDataException("Empty profile file.");
+        return JsonDocument.Parse(stream);
     }
 
     private static bool Valid(Presence? item) => item != null && item.Profile.Trim().Length is > 0 and <= 48
@@ -82,17 +84,30 @@ public sealed class LibraryStore(string path)
         warning = null;
         try
         {
-            var data = Read<Library>(path);
+            using var document = Read(path);
+            var root = document.RootElement;
+            var data = root.Deserialize<Library>(Options) ?? throw new InvalidDataException("Empty profile file.");
             if (data.Profiles.Count is < 1 or > Library.Limit || data.Profiles.Any(p => !Valid(p))
+                || data.Profiles.Any(p => p.ProfileId == Guid.Empty)
                 || data.Profiles.Select(p => p.ProfileId).Distinct().Count() != data.Profiles.Count
                 || data.Resume != null && !Valid(data.Resume) || data.Selected < 0 || data.Selected >= data.Profiles.Count || data.Theme is < 0 or > 2)
                 throw new InvalidDataException("Invalid library structure.");
             if (!data.AutoApply) data.Resume = null;
             if (data.Resume is { } last && !data.Profiles.Any(p => p.ProfileId == last.ProfileId))
             {
-                // Older profiles only had a local name. Never restore an orphaned snapshot.
-                var match = data.Profiles.FirstOrDefault(p => p.Profile == last.Profile);
-                data.Resume = match == null ? null : last with { ProfileId = match.ProfileId };
+                // Only an entirely pre-ID library can establish identity by name.
+                var legacy = root.GetProperty(nameof(Library.Resume));
+                var matches = data.Profiles.Where(p => p.Profile == last.Profile).ToArray();
+                if (matches.Length == 1 && legacy.TryGetProperty(nameof(Presence.Profile), out _)
+                    && !legacy.TryGetProperty(nameof(Presence.ProfileId), out _)
+                    && root.GetProperty(nameof(Library.Profiles)).EnumerateArray().All(p =>
+                        !p.TryGetProperty(nameof(Presence.ProfileId), out _) && p.TryGetProperty(nameof(Presence.Profile), out _)))
+                    data.Resume = last with { ProfileId = matches[0].ProfileId };
+                else
+                {
+                    data.Resume = null;
+                    warning = "The saved activity didn’t match a profile. Choose a profile and set your presence again.";
+                }
             }
             savedResume = data.Resume;
             return data;

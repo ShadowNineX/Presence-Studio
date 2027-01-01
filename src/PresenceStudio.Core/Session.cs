@@ -6,6 +6,8 @@ namespace PresenceStudio.Core;
 public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
+    private readonly Lock connectionLock = new();
+    private CancellationTokenSource? connecting;
     private DiscordPresenceClient? client;
     private bool disposed;
     public Presence? Published { get; private set; }
@@ -20,7 +22,12 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
 
     public async Task ApplyAsync(Presence draft, CancellationToken token = default, bool waitForDiscord = false)
     {
-        if (!await gate.WaitAsync(0, token)) throw new InvalidOperationException("Wait for the current action to finish.");
+        using var preparation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        lock (connectionLock)
+        {
+            if (!gate.Wait(0, token)) throw new InvalidOperationException("Wait for the current action to finish.");
+            connecting = preparation;
+        }
         try
         {
             ObjectDisposedException.ThrowIf(disposed, this);
@@ -37,6 +44,13 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
                     if (draft.Clock is ClockMode.Elapsed or ClockMode.Countdown)
                         activity = draft.Compose(origin.Value);
                 }
+                // Clear withdraws an unsent draft. Once submitted, wait for the
+                // acknowledgement so Clear can remove the published activity.
+                lock (connectionLock)
+                {
+                    preparation.Token.ThrowIfCancellationRequested();
+                    connecting = null;
+                }
                 await target.SetPresenceAsync(activity, token);
             }
             if (client != null && client.ApplicationId != id) await CloseAsync();
@@ -47,11 +61,11 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
                 {
                     if (waitForDiscord)
                     {
-                        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(preparation.Token);
                         timeout.CancelAfter(TimeSpan.FromSeconds(45));
                         await candidate.WaitForConnectionAsync(timeout.Token);
                     }
-                    else await candidate.ConnectAsync(token);
+                    else await candidate.ConnectAsync(preparation.Token);
                     await Send(candidate);
                     client = candidate;
                 }
@@ -63,17 +77,23 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
             }
             else
             {
-                if (!client.IsConnected) await client.ConnectAsync(token);
+                if (!client.IsConnected) await client.ConnectAsync(preparation.Token);
                 await Send(client);
             }
             Started = origin;
             Published = draft;
         }
-        finally { Pending = null; gate.Release(); }
+        finally
+        {
+            lock (connectionLock) connecting = null;
+            Pending = null;
+            gate.Release();
+        }
     }
 
     public async Task StopAsync()
     {
+        lock (connectionLock) connecting?.Cancel();
         await gate.WaitAsync();
         try { await CloseAsync(); }
         finally { gate.Release(); }
@@ -96,6 +116,7 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
 
     public async ValueTask DisposeAsync()
     {
+        lock (connectionLock) connecting?.Cancel();
         await gate.WaitAsync();
         try
         {

@@ -25,11 +25,19 @@ internal sealed class DiscordPeer : IAsyncDisposable
         }
     };
 
-    internal async Task Ready(string expected)
+    internal async Task Handshake(string expected)
     {
         await server.WaitForConnectionAsync(deadline.Token);
         var hello = await Read(0);
         Checks.Require(hello.GetProperty("client_id").GetString() == expected, "handshake has the supplied application ID");
+    }
+
+    internal async Task<bool> ClosedWithoutSending() =>
+        await server.ReadAsync(new byte[1], deadline.Token) == 0;
+
+    internal async Task Ready(string expected)
+    {
+        await Handshake(expected);
         await Write(new { cmd = "DISPATCH", evt = "READY", data = new { v = 1, user = new { id = "40", username = "fixture" } } });
     }
 
