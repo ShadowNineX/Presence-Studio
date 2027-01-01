@@ -23,7 +23,8 @@ internal static class WindowsRelease
     {
         if (App.Isolated) return false;
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-        return key?.GetValue(AppName) is string;
+        return key?.GetValue(AppName) is string value &&
+            value.Equals($"\"{Environment.ProcessPath}\"", StringComparison.OrdinalIgnoreCase);
     }
 
     internal static void SetStartup(bool start)
@@ -43,6 +44,20 @@ internal static class WindowsRelease
         if (destination == null) key.DeleteValue(AppName, false);
         else key.SetValue(AppName, $"\"{destination}\"");
         return true;
+    }
+
+    internal static string? MoveExistingStartup(string source, string destination)
+    {
+        if (App.Isolated) return null;
+        using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+        var previous = StartupEntry.PreviousCopy(key?.GetValue(AppName) as string, source, path =>
+        {
+            if (new DriveInfo(path[..3]).DriveType != DriveType.Fixed) return false;
+            if (!File.Exists(path)) return Path.GetFileName(path) is "PresenceStudio-win-x64.exe" or "PresenceStudio.exe";
+            return System.Diagnostics.FileVersionInfo.GetVersionInfo(path).ProductName == AppName;
+        });
+        if (previous == null || destination.Equals(previous, StringComparison.OrdinalIgnoreCase)) return null;
+        return MoveStartup(previous, destination) ? previous : null;
     }
 
     internal static async Task<Release?> LatestAsync(CancellationToken token)

@@ -180,8 +180,7 @@ public sealed partial class MainPage : Page
     private void Edited(object sender, RoutedEventArgs args)
     {
         if (loading || Kind.SelectedIndex < 0 || Display.SelectedIndex < 0 || Clock.SelectedIndex < 0) return;
-        var previous = Data.Current;
-        Data.Current = previous with
+        Data.Current = Data.Current with
         {
             ApplicationId = EditApplicationId.Text,
             Name = EditName.Text,
@@ -208,10 +207,7 @@ public sealed partial class MainPage : Page
             Display = (StatusDisplayType)Display.SelectedIndex,
             Clock = (ClockMode)Clock.SelectedIndex
         };
-        // Once neither original link remains, there is nothing left to approve.
-        if (Data.BlockedPreviews.Contains(previous.ProfileId) &&
-            WebArtwork.Source(Data.Current.Large) == null && WebArtwork.Source(Data.Current.Small) == null)
-            Data.BlockedPreviews.Remove(previous.ProfileId);
+        // Text changes (including Undo) never grant permission to load web images.
         if (validationError != null && validationError == Notice.Message)
         {
             try { Data.Current.Compose(DateTimeOffset.Now); validationError = null; }

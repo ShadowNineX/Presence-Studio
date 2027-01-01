@@ -196,6 +196,7 @@ internal static class PortableUpdateWorker
         catch (Exception exception)
         {
             Debug.WriteLine(exception);
+            UpdateFailure.Record(expectedSha256, "The update failed its startup check. The previous version was kept.");
             await RecoverAsync(executable, backup, replacementAttempted, id, worker, onQuit);
             return;
         }

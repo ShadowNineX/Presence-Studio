@@ -36,7 +36,7 @@ Click the tray icon or launch the EXE again to reopen a hidden editor. Right-cli
 | --- | --- |
 | Appearance | Follows Windows by default. Choose Light or Dark to override the mode. Accent colors always follow Windows Settings → Personalization → Colors. |
 | UI sounds | Toggles Windows control feedback and activity sounds. |
-| Web image previews | Loads direct image links from the selected profile, including saved profiles. The host can see the requested URL and your IP address. Disable this to show icons only. For imported profiles or links saved by v1.0, choose **Review image links** once to allow previews. Version 1.0 did not distinguish imported links from typed links. |
+| Web image previews | Loads direct image links from the selected profile, including saved profiles. The host can see the requested URL and your IP address. Disable this to show icons only. Redirects to another host require the direct destination URL. For imported profiles or links saved by v1.0, choose **Review image links** once to allow previews. Version 1.0 did not distinguish imported links from typed links. |
 | Start with Windows | Launch at sign-in for this Windows user. Turn it off before moving the folder. Toggle it on again after moving. |
 | Start in tray | Launch hidden on any start. The editor remains accessible when tray registration fails. |
 | Minimize to tray | Hide the taskbar window when minimized. |
@@ -53,7 +53,7 @@ Both modes check [ShadowNineX/Presence-Studio releases](https://github.com/Shado
 
 The updater makes anonymous HTTPS requests to the GitHub Releases API and GitHub’s download hosts. It sends no profile data or Discord ID. It accepts a single `PresenceStudio-win-x64.exe` asset on a newer stable release, verifies the exact repository URL, download size, GitHub SHA-256 digest, product, version and x64 architecture, and checks the hash again before replacement. The repository and release permissions are the trust boundary. The digest does not protect against a compromised publisher account. No custom update feeds or signing credentials are used.
 
-During an update a temporary helper beside the EXE replaces it and keeps a backup until the new version starts. If startup fails the helper tries to restore the previous version. The app preserves its original path, so your startup entry keeps working. Restarting ends the current Discord connection. Turn on **Resume last presence** if you want to restore the last shared activity.
+During an update a temporary helper beside the EXE replaces it and keeps a backup until the new version starts. If startup fails the helper tries to restore the previous version. The app records the digest of the failed build locally in `update-failure.txt` and pauses automatic retries for that build. Open **Settings** to retry manually or wait for a newer release. The app preserves its original path, so your startup entry keeps working. Restarting ends the current Discord connection. Turn on **Resume last presence** if you want to restore the last shared activity.
 
 ## Data and troubleshooting
 

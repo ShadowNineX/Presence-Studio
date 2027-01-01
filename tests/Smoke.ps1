@@ -44,13 +44,20 @@ try {
     $env:PRESENCE_STUDIO_DATA = [IO.Path]::GetFullPath($directory)
     $env:PRESENCE_STUDIO_SILENT = '1'
     $null = [IO.Directory]::CreateDirectory($directory)
-    '{"Profiles":[{"Profile":"Smoke test"}],"AutomaticUpdates":false,"InstallChoiceMade":true}' |
+    '{"Profiles":[{"Profile":"Smoke test","Large":"https://example.invalid/fixture.gif"}],"WebPreviews":false,"AutomaticUpdates":false,"InstallChoiceMade":true}' |
         Set-Content -LiteralPath (Join-Path $directory 'profiles.json')
     $instance = Start-Process -FilePath $exe -PassThru
     Wait-StudioState { $instance.MainWindowHandle -ne 0 } 'first launch'
     Start-Sleep -Milliseconds 750
     winapp ui set-value EditDetails 'Local smoke check' -a $instance.Id
     if ($LASTEXITCODE) { throw 'Could not edit the draft.' }
+    Invoke-StudioAction 'Images'
+    foreach ($image in 'badge','https://example.invalid/fixture.gif') {
+        winapp ui set-value EditLarge $image -a $instance.Id
+        if ($LASTEXITCODE) { throw 'Could not edit image.' }
+        Start-Sleep -Milliseconds 300
+    }
+    Invoke-StudioAction 'Activity'
     Invoke-StudioAction 'Settings'
     Invoke-StudioAction 'UI sounds'
     Invoke-StudioAction 'Start in tray'
@@ -58,6 +65,7 @@ try {
     Invoke-StudioAction 'Done'
     $data = Get-Content -LiteralPath (Join-Path $directory 'profiles.json') -Raw | ConvertFrom-Json
     if (!$data.StartInTray -or !$data.MinimizeToTray -or $data.Sounds) { throw 'Settings did not persist.' }
+    if ($data.BlockedPreviews -notcontains $data.Profiles[0].ProfileId) { throw 'Editing a link granted web access.' }
     Invoke-StudioAction 'Minimize'
     Wait-StudioState { $instance.MainWindowHandle -eq 0 } 'minimize to tray'
     Restore-StudioWindow

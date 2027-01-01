@@ -105,7 +105,8 @@ internal static class UserInstall
         CheckPath(Folder);
         var temporary = Path.Combine(Folder, $".install-{Guid.NewGuid():N}.tmp");
         var backup = temporary + ".previous";
-        bool copied = false, movedStartup = false;
+        bool copied = false;
+        string? previousStartup = null;
         try
         {
             await using (var input = File.OpenRead(source))
@@ -124,7 +125,7 @@ internal static class UserInstall
             copied = true;
             ManageShortcut(false);
             if (!registered) Register();
-            movedStartup = WindowsRelease.MoveStartup(source, Target);
+            previousStartup = WindowsRelease.MoveExistingStartup(source, Target);
             using var parent = Process.GetCurrentProcess();
             using var child = Process.Start(new ProcessStartInfo(Target,
                 new[] { "--installed", parent.Id.ToString(), parent.StartTime.ToUniversalTime().Ticks.ToString() })
@@ -135,7 +136,7 @@ internal static class UserInstall
         {
             if (File.Exists(backup)) File.Move(backup, Target, overwrite: true);
             else if (copied) File.Delete(Target);
-            if (movedStartup) WindowsRelease.MoveStartup(Target, source);
+            if (previousStartup != null) WindowsRelease.MoveStartup(Target, previousStartup);
             if (!existingShortcut && copied) ManageShortcut(true);
             if (!App.Isolated && copied && !registered && AlreadyRegistered()) Registry.CurrentUser.DeleteSubKey(Entry, false);
             throw;

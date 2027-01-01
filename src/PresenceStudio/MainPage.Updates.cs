@@ -31,7 +31,11 @@ public sealed partial class MainPage
             await PortableUpdateWorker.StartAsync(package.Folder, package.Release.Digest, timeout.Token, onQuit: true);
             prepared = null;
         }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+        catch (Exception ex)
+        {
+            UpdateFailure.Record(package.Release.Digest, "Windows couldn’t start the update helper. The current version is unchanged.");
+            System.Diagnostics.Debug.WriteLine(ex);
+        }
         finally { DiscardPrepared(); }
     }
     private string updateStatus = PortableUpdateWorker.Recovered
@@ -42,6 +46,14 @@ public sealed partial class MainPage
     private async Task WatchReleasesAsync(CancellationToken token)
     {
         if (!WindowsRelease.Portable) return;
+        var failure = UpdateFailure.Read();
+        if (failure != null)
+        {
+            updateStatus = failure.Value.Message + " Check for updates to retry.";
+            UpdateIndicator.Visibility = Visibility.Visible;
+            ToolTipService.SetToolTip(UpdateIndicator, updateStatus);
+            if (!Notice.IsOpen && !Data.StartInTray && !Data.AutoApply) Warn(updateStatus);
+        }
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(20), token);
@@ -80,6 +92,13 @@ public sealed partial class MainPage
             if (prepared?.Release != available) DiscardPrepared();
             if (available == null) { updateStatus = "You’re up to date."; return; }
             var version = available.Version.ToString(3);
+            if (requested != available && UpdateFailure.Read() is { } failure &&
+                failure.Digest.Equals(available.Digest, StringComparison.OrdinalIgnoreCase))
+            {
+                DiscardPrepared();
+                updateStatus = failure.Message + $" Automatic retries for {version} are paused. Choose Update to retry.";
+                return;
+            }
             bool onQuit = requested == null && UserInstall.Installed && Data.AutomaticUpdates;
             if (!onQuit && requested != available)
             {

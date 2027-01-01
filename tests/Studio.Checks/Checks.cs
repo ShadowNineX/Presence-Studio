@@ -104,6 +104,14 @@ internal static class Checks
 
         await TestStorage();
         await UpdateChecks.Run();
+        const string former = @"C:\Downloads\PresenceStudio-win-x64.exe";
+        const string current = @"C:\Tools\Studio.exe";
+        Require(StartupEntry.PreviousCopy($"\"{former}\"", current, path => path == former) == former,
+            "install from a different folder migrates the previously registered Studio copy");
+        Require(StartupEntry.PreviousCopy($"\"{current}\"", current, _ => false) == current, "current autorun entry recognized");
+        Require(StartupEntry.PreviousCopy($"\"{former}\"", current, _ => false) == null, "unrelated executable not migrated");
+        Require(StartupEntry.PreviousCopy($"\"{former}\" --custom", current, _ => true) == null &&
+            StartupEntry.PreviousCopy(null, current, _ => true) == null, "preserve custom or disabled autorun");
         await TestArtwork();
         await TestLocalTime(draft);
         await TestWithdrawBeforeReady(draft);

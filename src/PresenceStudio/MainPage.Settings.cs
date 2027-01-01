@@ -122,8 +122,20 @@ public sealed partial class MainPage
         if (WindowsRelease.Portable)
         {
             var install = new Button { Content = UserInstall.Installed ? "Uninstall Presence Studio" : "Install for me" };
-            install.Click += (_, _) => { manageInstall = true; dialog.Hide(); };
+            var installNote = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, FontSize = 12 };
+            install.Click += (_, _) =>
+            {
+                if (Busy || updateTask is { IsCompleted: false } && scheduledCheck == null)
+                {
+                    installNote.Text = "An activity or update is in progress. Try again when it finishes.";
+                    installNote.Visibility = Visibility.Visible;
+                    return;
+                }
+                manageInstall = true;
+                dialog.Hide();
+            };
             panel.Children.Add(install);
+            panel.Children.Add(installNote);
             Toggle(UserInstall.Installed ? "Install updates on Quit" : "Check for updates automatically", Data.AutomaticUpdates, on =>
             {
                 Data.AutomaticUpdates = on;
