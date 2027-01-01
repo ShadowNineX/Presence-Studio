@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PresenceStudio.Core/PresenceStudio.Core.csproj" />
+    <Project Path="src/PresenceStudio/PresenceStudio.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Studio.Checks/Studio.Checks.csproj" />
+  </Folder>
+</Solution>
