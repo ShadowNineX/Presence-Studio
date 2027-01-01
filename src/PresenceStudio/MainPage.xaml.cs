@@ -24,6 +24,7 @@ public sealed partial class MainPage : Page
     private bool stacked;
     private double textScale = 1;
     internal bool Active => session.Published != null || busy || Data.Resume != null;
+    internal bool Busy => busy || clearing;
     internal bool NeedsAttention => Notice.IsOpen || dirty;
     internal bool ResumeAtRisk => store.ResumeAtRisk(Data);
 
@@ -179,7 +180,8 @@ public sealed partial class MainPage : Page
     private void Edited(object sender, RoutedEventArgs args)
     {
         if (loading || Kind.SelectedIndex < 0 || Display.SelectedIndex < 0 || Clock.SelectedIndex < 0) return;
-        Data.Current = Data.Current with
+        var previous = Data.Current;
+        Data.Current = previous with
         {
             ApplicationId = EditApplicationId.Text,
             Name = EditName.Text,
@@ -206,6 +208,10 @@ public sealed partial class MainPage : Page
             Display = (StatusDisplayType)Display.SelectedIndex,
             Clock = (ClockMode)Clock.SelectedIndex
         };
+        // Once neither original link remains, there is nothing left to approve.
+        if (Data.BlockedPreviews.Contains(previous.ProfileId) &&
+            WebArtwork.Source(Data.Current.Large) == null && WebArtwork.Source(Data.Current.Small) == null)
+            Data.BlockedPreviews.Remove(previous.ProfileId);
         if (validationError != null && validationError == Notice.Message)
         {
             try { Data.Current.Compose(DateTimeOffset.Now); validationError = null; }
@@ -328,9 +334,10 @@ public sealed partial class MainPage : Page
         bool same = live != null && (live with { Profile = p.Profile }) == p;
         var activeName = Data.Profiles.FirstOrDefault(x => x.ProfileId == live?.ProfileId)?.Profile ?? live?.Profile;
         bool connected = session.Live;
-        DraftState.Text = same && connected ? "On Discord" : "Draft";
+        bool clockPending = !clearing && session.LocalTimeRefreshDue;
+        DraftState.Text = same && connected ? clockPending ? "Time pending" : "On Discord" : "Draft";
         Status.Text = clearing ? "Clearing…" : restoring != null ? "Waiting for Discord…" : busy ? "Working…" :
-            connected ? "Presence active" : live != null ? "Reconnecting…" : "Not sharing";
+            clockPending ? "Retrying clock update…" : connected ? "Presence active" : live != null ? "Reconnecting…" : "Not sharing";
         CompactStatus.Text = live == null ? Status.Text : $"{Status.Text}  ·  {activeName}";
         LiveDot.Visibility = Visible(!busy && !clearing && connected);
         StatusDot.Visibility = Visible(!busy && !clearing && !connected);
@@ -338,6 +345,7 @@ public sealed partial class MainPage : Page
         Working.IsActive = busy || clearing;
         Guidance.Text = live != null
             ? !connected ? "Open Discord desktop to reconnect, or clear to stop trying."
+              : clockPending ? "Discord still shows the previous timer. Only the shared activity will be retried."
               : same ? $"Sharing “{p.Profile}” on Discord." : $"“{activeName}” is active. Your changes are local until you apply them."
             : string.IsNullOrWhiteSpace(p.ApplicationId) ? "Create or select an app in the Developer Portal. Copy its Application ID here, then open Discord desktop."
             : "Open Discord desktop and enable activity sharing to show this on your profile.";
@@ -407,6 +415,7 @@ public sealed partial class MainPage : Page
         {
             Save();
             await session.ApplyAsync(resume ?? Data.Current, restoring?.Token ?? lifetime.Token, resume != null);
+            retryClockAt = 0;
             if (quitting || clearing || session.Published == null) return;
             if (Data.AutoApply) Remember(session.Published);
             if (Data.Sounds && !App.Quiet) ElementSoundPlayer.Play(ElementSoundKind.Invoke);

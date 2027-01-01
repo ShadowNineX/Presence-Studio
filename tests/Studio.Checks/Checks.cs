@@ -180,10 +180,13 @@ internal static class Checks
         var url = WebArtwork.Source("  https://example.org/redirect ")!;
         var bytes = await loader.DownloadAsync(url, default);
         Require(fixture.Requests == 2 && bytes.AsSpan().SequenceEqual("GIF89a"u8), "direct GIF bytes survive relative redirects");
-        foreach (var target in new[] { "http://example.org/image", "https://127.0.0.1/image", "/oversize", "/redirect" })
+        foreach (var target in new[] { "http://example.org/image", "https://127.0.0.1/image", "/oversize", "/redirect",
+                     "https://other.example.org/image.gif" })
         {
             fixture.Next = target;
+            int before = fixture.Requests;
             await Refuses<InvalidDataException>(() => loader.DownloadAsync(url, default), "bad or oversized image");
+            if (target.Contains("other.example.org")) Require(fixture.Requests == before + 1, "no request to a second host");
         }
         Console.WriteLine("PASS web preview addresses, redirects and size limits");
     }
@@ -350,6 +353,14 @@ internal static class Checks
             Require(reloaded.CanPreview, "approved profile loads links");
             reloaded.Remove();
             Require(!reloaded.CanPreview, "approval does not transfer between profiles");
+            File.WriteAllText(path, """{"Profiles":[{"Profile":"Old","Small":"https://example.org/a.gif"},{"Profile":"Keys","Large":"badge"},{"Profile":"Imported","Large":"https://example.org/b.gif"}]}""");
+            var old = store.Load(out warning);
+            Require(warning == null && old.BlockedPreviews.Count == 2 && !old.CanPreview, "1.0 links without provenance stay blocked");
+            old.BlockedPreviews.Remove(old.Current.ProfileId);
+            store.Save(old);
+            var migrated = store.Load(out warning);
+            Require(migrated.CanPreview && migrated.BlockedPreviews.SetEquals([migrated.Profiles[2].ProfileId]),
+                "approved 1.0 profiles stay approved without exposing other profiles");
             store.Save(data);
             roundTrip.Remember(null);
             Require(roundTrip.Resume == null, "clear removes resume data");

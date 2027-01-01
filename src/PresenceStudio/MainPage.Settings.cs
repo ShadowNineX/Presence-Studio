@@ -178,6 +178,10 @@ public sealed partial class MainPage
     {
         if (!WindowsRelease.Portable || quitting || busy || clearing) return false;
         bool remove = UserInstall.Installed;
+        string updates = Data.AutomaticUpdates
+            ? "GitHub updates download automatically and install when you quit."
+            : "Automatic updates are off. You can turn them on in Settings.";
+        string restart = Active ? " Installing restarts the app and ends your current Discord connection." : "";
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot, RequestedTheme = (ElementTheme)Data.Theme,
@@ -186,8 +190,8 @@ public sealed partial class MainPage
             CloseButtonText = firstRun ? "Run standalone" : "Cancel",
             Content = remove
                 ? "This will quit the app and remove the installed copy and Start menu shortcut. Your profiles, settings and original download will stay on this PC."
-                : $"Install for your Windows account and open from Start. GitHub updates download automatically and install when you quit.\n\n{UserInstall.Folder}\n\n" +
-                  (firstRun ? "Standalone runs from this file. You can install later in Settings."
+                : $"Install for your Windows account and open from Start. {updates}\n\n{UserInstall.Folder}\n\n" +
+                  (firstRun ? "Standalone runs from this file. You can install later in Settings." + restart
                             : "The app will restart. This ends your current Discord connection.")
         };
         var result = await dialog.ShowAsync();

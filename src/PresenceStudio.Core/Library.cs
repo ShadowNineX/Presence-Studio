@@ -104,6 +104,12 @@ public sealed class LibraryStore(string path)
                 || data.Resume != null && !Valid(data.Resume) || data.Selected < 0 || data.Selected >= data.Profiles.Count || data.Theme is < 0 or > 2)
                 throw new InvalidDataException("Invalid library structure.");
             if (!data.AutoApply) data.Resume = null;
+            // Version 1.0 did not store whether a URL was entered or imported.
+            // Preserve the links but require a decision before contacting a host.
+            if (!root.TryGetProperty(nameof(Library.BlockedPreviews), out _))
+                foreach (var profile in data.Profiles)
+                    if (WebArtwork.Source(profile.Large) != null || WebArtwork.Source(profile.Small) != null)
+                        data.BlockedPreviews.Add(profile.ProfileId);
             if (data.Resume is { } last && !data.Profiles.Any(p => p.ProfileId == last.ProfileId))
             {
                 // Only an entirely pre-ID library can establish identity by name.

@@ -8,7 +8,7 @@ namespace PresenceStudio;
 public sealed partial class MainWindow : Window
 {
     private readonly Tray tray;
-    private bool exiting, closed;
+    private bool exiting, closed, started, showingSetup;
     internal bool HasActivity => Editor.Active;
 
     public MainWindow()
@@ -78,12 +78,22 @@ public sealed partial class MainWindow : Window
             Editor.Warn("The update couldn’t start. Your previous version was restored.");
         }
         else if (UserInstall.Handoff || !Editor.Data.LaunchHidden(tray.Available, Editor.NeedsAttention)) Activate();
-        if (WindowsRelease.Portable && !UserInstall.Installed && !Editor.Data.InstallChoiceMade &&
-            AppWindow.IsVisible && !Editor.NeedsAttention)
-        {
-            if (await ShowSetupAsync(firstRun: true)) return;
-        }
+        started = true;
+        if (await OfferSetupAsync()) return;
         if (Editor.Data.AutoApply && Editor.Data.Resume is { } last && !Editor.NeedsAttention) await Editor.ApplyAsync(last);
+    }
+
+    private async Task<bool> OfferSetupAsync()
+    {
+        if (!started || showingSetup || exiting || !WindowsRelease.Portable || UserInstall.Installed ||
+            Editor.Data.InstallChoiceMade || !AppWindow.IsVisible || Editor.NeedsAttention) return false;
+        showingSetup = true;
+        try
+        {
+            while (Editor.Busy && !exiting && AppWindow.IsVisible) await Task.Delay(200);
+            return !exiting && AppWindow.IsVisible && await ShowSetupAsync(firstRun: true);
+        }
+        finally { showingSetup = false; }
     }
 
     private async Task<bool> ShowSetupAsync(bool firstRun)
@@ -127,6 +137,7 @@ public sealed partial class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
         Activate();
         Tray.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        _ = OfferSetupAsync();
     }
 
     internal async void ClearFromTray() => await Editor.StopAsync();

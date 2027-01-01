@@ -33,7 +33,7 @@ public sealed partial class MainPage
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot, RequestedTheme = (ElementTheme)Data.Theme,
-            Title = "Load imported images?",
+            Title = "Load images for this profile?",
             Content = $"Previewing this profile will contact {string.Join(" and ", hosts)}. These sites can see your IP address. You can keep the profile without loading the images.",
             PrimaryButtonText = "Load images", CloseButtonText = "Keep blocked"
         };

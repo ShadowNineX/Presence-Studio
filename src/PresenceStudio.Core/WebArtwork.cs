@@ -61,6 +61,8 @@ public sealed class WebArtwork(HttpClient client)
             if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308 && response.Headers.Location is { } location)
             {
                 var next = new Uri(uri, location);
+                if (!uri.IdnHost.Equals(next.IdnHost, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("This image redirects to a different host. Use its direct link.");
                 if (uri.Scheme == "https" && next.Scheme != "https") throw new InvalidDataException("Insecure image redirect.");
                 uri = next;
                 continue;

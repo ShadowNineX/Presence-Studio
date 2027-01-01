@@ -143,7 +143,7 @@
                                             <TextBlock x:Name="PreviewTimer" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontWeight="SemiBold"/>
                                         </StackPanel>
                                     </Grid>
-                                    <Button x:Name="ReviewImages" Content="Review imported images" Click="ReviewArtwork" Visibility="Collapsed"/>
+                                    <Button x:Name="ReviewImages" Content="Review image links" Click="ReviewArtwork" Visibility="Collapsed"/>
                                     <Button x:Name="RetryImages" Content="Retry image preview" Click="RetryArtwork" Visibility="Collapsed"/>
                                     <Border x:Name="PreviewButton1" Background="{ThemeResource ControlFillColorTertiaryBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="6"><TextBlock x:Name="Caption1" TextAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/></Border>
                                     <Border x:Name="PreviewButton2" Background="{ThemeResource ControlFillColorTertiaryBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="6"><TextBlock x:Name="Caption2" TextAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/></Border>

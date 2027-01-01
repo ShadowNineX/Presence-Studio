@@ -117,16 +117,25 @@ public sealed partial class MainPage
 
     private async void ImportProfile(object sender, RoutedEventArgs e)
     {
+        Presence imported;
         try
         {
             var picker = new FileOpenPicker();
             picker.FileTypeFilter.Add(".json");
             WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(Host));
             if (await picker.PickSingleFileAsync() is not { } file) return;
-            Data.Add(LibraryStore.Import(file.Path), imported: true);
-            ChangedProfile();
-            if (ReviewImages.Visibility == Visibility.Visible) await AskAboutArtworkAsync();
+            imported = LibraryStore.Import(file.Path);
         }
-        catch (Exception) { Warn("Couldn’t import the file. Choose a JSON profile exported from Presence Studio."); }
+        catch (Exception)
+        {
+            Warn("Couldn’t import the file. Choose a JSON profile exported from Presence Studio.");
+            return;
+        }
+        try { Data.Add(imported, imported: true); }
+        catch (ArgumentException error) { Warn(error.Message); return; }
+        ChangedProfile();
+        if (ReviewImages.Visibility != Visibility.Visible) return;
+        try { await AskAboutArtworkAsync(); }
+        catch (Exception) { Warn("Profile imported. Choose Review image links to enable previews."); }
     }
 }
