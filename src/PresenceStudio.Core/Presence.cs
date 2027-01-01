@@ -65,8 +65,8 @@ public sealed record Presence
 
         var activity = DiscordActivity.Create()
             .WithName(Text(Name, "Activity name", nameof(Name))).WithType(Type, Display)
-            .WithDetails(details, Link(DetailsUrl, "details", details, nameof(DetailsUrl)))
-            .WithState(state, Link(StateUrl, "state", state, nameof(StateUrl)))
+            .WithDetails(details, Link(DetailsUrl, "details", details, nameof(DetailsUrl), nameof(Details)))
+            .WithState(state, Link(StateUrl, "state", state, nameof(StateUrl), nameof(State)))
             .WithLargeImage(Image(Large, LargeText, LargeUrl, "large image", nameof(Large)))
             .WithSmallImage(Image(Small, SmallText, SmallUrl, "small image", nameof(Small)));
 
@@ -85,7 +85,8 @@ public sealed record Presence
 
         if (HasParty())
         {
-            if (PartyConflict()) throw new DraftError(nameof(Size), "Remove the party size or select Playing.");
+            if (PartyConflict()) throw new DraftError(string.IsNullOrWhiteSpace(Size) ? nameof(Capacity) : nameof(Size),
+                "Remove the party size or select Playing.");
             if (!int.TryParse(Size, out int size) || !int.TryParse(Capacity, out int max) ||
                 size < 1 || size > max || max > 10000)
                 throw new DraftError(size < 1 ? nameof(Size) : nameof(Capacity), "Enter a party size from 1 to capacity, with capacity at most 10,000.");
@@ -134,11 +135,11 @@ public sealed record Presence
         return text;
     }
 
-    private static string? Link(string input, string field, string? target, string control)
+    private static string? Link(string input, string field, string? target, string control, string? targetField = null)
     {
         var url = Text(input, $"The {field} link", control, 512);
         if (url == null) return null;
-        if (target == null) throw new DraftError(control, $"Add the {field} before linking it.");
+        if (target == null) throw new DraftError(targetField ?? control, $"Add the {field} before linking it.");
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")
             || uri.UserInfo.Length != 0 || uri.Host.Length == 0 || url.Any(char.IsWhiteSpace))
             throw new DraftError(control, $"Use a full HTTP or HTTPS URL for the {field}, without spaces or credentials.");

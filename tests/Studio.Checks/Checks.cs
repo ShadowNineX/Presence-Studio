@@ -62,10 +62,13 @@ internal static class Checks
         {
             (draft with { ApplicationId = "" }, nameof(Presence.ApplicationId)),
             (draft with { StateUrl = "bad" }, nameof(Presence.StateUrl)),
+            (draft with { State = "", Display = StatusDisplayType.Name }, nameof(Presence.State)),
+            (draft with { Details = "", Display = StatusDisplayType.Name }, nameof(Presence.Details)),
             (draft with { LargeUrl = "file:///local" }, nameof(Presence.LargeUrl)),
             (draft with { Link1 = "" }, nameof(Presence.Link1)),
             (draft with { Label2 = " " }, nameof(Presence.Label2)),
             (competing, nameof(Presence.Size)),
+            (competing with { Size = "  " }, nameof(Presence.Capacity)),
             (blank with { Clock = ClockMode.Elapsed }, nameof(Presence.Clock)),
             (draft with { Clock = ClockMode.Custom, End = "bad" }, nameof(Presence.End))
         })

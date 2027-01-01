@@ -20,6 +20,8 @@ public sealed partial class MainPage : Page
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? restoring;
     private readonly UIElement[] panels;
+    private bool stacked;
+    private double textScale = 1;
     internal bool Active => session.Published != null || busy || Data.Resume != null;
     internal bool NeedsAttention => Notice.IsOpen || dirty;
     internal bool ResumeAtRisk => store.ResumeAtRisk(Data);
@@ -41,6 +43,8 @@ public sealed partial class MainPage : Page
             Warn("Couldn’t open the profile folder. Check permissions, then reopen the app. You can still export edits.");
         }
         LoadProfile();
+        Monitor.SizeChanged += (_, _) => PlaceActions();
+        Scroller.SizeChanged += (_, _) => PlaceActions();
         saveTimer.Tick += (_, _) => Save();
         pulse.Tick += (_, _) =>
         {
@@ -55,11 +59,9 @@ public sealed partial class MainPage : Page
         if (Monitor == null) return;
         var width = e.NewSize.Width;
         var scale = new Windows.UI.ViewManagement.UISettings().TextScaleFactor;
-        bool stacked = width < 870 * Math.Min(scale, 1.4);
-        Dock.Visibility = Visible(stacked);
-        ShareStatus.Visibility = Visible(!stacked);
-        Banner.Visibility = Visible(!stacked || e.NewSize.Height >= 680);
-        Actions.Visibility = Visible(!stacked);
+        textScale = scale;
+        stacked = width < 870 * Math.Min(scale, 1.4);
+        Banner.Visibility = Visible(e.NewSize.Height >= (stacked ? 680 : 560));
         Left.Width = new GridLength(3, GridUnitType.Star);
         Right.Width = new GridLength(stacked ? 0 : 2, GridUnitType.Star);
         Grid.SetColumn(Monitor, stacked ? 0 : 1);
@@ -73,6 +75,21 @@ public sealed partial class MainPage : Page
         bool compact = (stacked ? width : width * .6) - 2 * edge < 405 * scale;
         Tabs.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         CompactTabs.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        PlaceActions();
+    }
+
+    private void PlaceActions()
+    {
+        // Compare the full preview with the space before docking. Measuring
+        // only the remaining scroll viewport would keep the dock stuck open.
+        var space = Body.RowDefinitions[2].ActualHeight + Body.RowDefinitions[3].ActualHeight;
+        var content = Monitor.ActualHeight;
+        if (Actions.Visibility == Visibility.Visible)
+            content -= Actions.ActualHeight + ShareStatus.ActualHeight + 18 + 6;
+        var commands = 18 + 6 + Math.Max(44, 24 * textScale) + 20 * textScale;
+        bool dock = stacked || content + commands + Monitor.Margin.Top + 8 > space;
+        Dock.Visibility = Visible(dock);
+        ShareStatus.Visibility = Actions.Visibility = Visible(!dock);
     }
 
     private void JumpToPreview(object sender, RoutedEventArgs e)
