@@ -34,6 +34,9 @@
                 <StackPanel x:Name="Form" Padding="32,10,34,32" Spacing="18">
                     <TextBlock Text="Edit presence" Style="{StaticResource TitleTextBlockStyle}"/>
                     <SelectorBar x:Name="Tabs" Margin="-12,-10,0,-6" SelectionChanged="TabChanged" AutomationProperties.Name="Edit section">
+                        <SelectorBar.Resources>
+                            <SolidColorBrush x:Key="SelectorBarItemPillFill" Color="#36AD9E"/>
+                        </SelectorBar.Resources>
                         <SelectorBarItem Text="Activity" IsSelected="True"/>
                         <SelectorBarItem Text="Images"/>
                         <SelectorBarItem Text="Buttons"/>
@@ -106,7 +109,7 @@
                                     <Grid ColumnSpacing="15">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <Grid Width="70" Height="70" VerticalAlignment="Top">
-                                            <Border Background="#243848" CornerRadius="14">
+                                            <Border x:Name="ArtFrame" Background="#243848" CornerRadius="14">
                                                 <FontIcon x:Name="Art" Foreground="#8DE8D9" FontSize="32" Glyph="&#xE7FC;"/>
                                             </Border>
                                             <Border x:Name="SmallArt" Background="#315B65" Width="26" Height="26" Margin="0,0,-4,-4" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="13" BorderBrush="{ThemeResource Surface}" BorderThickness="3">
@@ -133,7 +136,10 @@
                         <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
                         <StackPanel Spacing="6">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Ellipse x:Name="StatusDot" Width="9" Height="9" Fill="{ThemeResource Muted}"/>
+                                <Grid>
+                                    <Ellipse x:Name="StatusDot" Width="9" Height="9" Fill="{ThemeResource Muted}"/>
+                                    <ProgressRing x:Name="Working" Width="16" Height="16" IsActive="False" Visibility="Collapsed"/>
+                                </Grid>
                                 <TextBlock x:Name="Status" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
                             </StackPanel>
                             <TextBlock x:Name="Guidance" Style="{StaticResource Hint}"/>

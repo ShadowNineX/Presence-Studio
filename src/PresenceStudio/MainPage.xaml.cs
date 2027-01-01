@@ -2,6 +2,7 @@ using DiscordPresenceSharp;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using PresenceStudio.Core;
 
 namespace PresenceStudio;
@@ -19,12 +20,16 @@ public sealed partial class MainPage : Page
     private DateTimeOffset opened = DateTimeOffset.UtcNow;
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? restoring;
+    private readonly UIElement[] panels;
     internal bool Active => session.Published != null || restoring != null || Data.Resume != null;
     internal bool NeedsAttention => Notice.IsOpen || dirty;
 
     public MainPage()
     {
         InitializeComponent();
+        panels = [ActivityPanel, ImagesPanel, ButtonsPanel, TimingPanel];
+        foreach (var panel in panels)
+            panel.Transitions = new TransitionCollection { new EntranceThemeTransition { FromVerticalOffset = 10 } };
         try
         {
             Data = store.Load(out var warning);
@@ -82,7 +87,6 @@ public sealed partial class MainPage : Page
         if (loading || sender.SelectedItem == null) return;
         int index = sender.Items.IndexOf(sender.SelectedItem);
         CompactTabs.SelectedIndex = index;
-        FrameworkElement[] panels = [ActivityPanel, ImagesPanel, ButtonsPanel, TimingPanel];
         for (int i = 0; i < panels.Length; i++) panels[i].Visibility = Visible(index == i);
         Scroller.ChangeView(null, 0, null, true);
     }
@@ -227,11 +231,13 @@ public sealed partial class MainPage : Page
             ActivityType.Playing => "\uE7FC", ActivityType.Listening => "\uE8D6",
             ActivityType.Watching => "\uE714", _ => "\uE735"
         };
-        ToolTipService.SetToolTip(Art, string.IsNullOrWhiteSpace(p.LargeText) ? p.Large : p.LargeText);
+        ToolTipService.SetToolTip(ArtFrame, string.IsNullOrWhiteSpace(p.LargeText) ? p.Large : p.LargeText);
         ToolTipService.SetToolTip(SmallArt, string.IsNullOrWhiteSpace(p.SmallText) ? p.Small : p.SmallText);
         SmallArt.Visibility = Visible(p.Small.Length > 0);
         Caption1.Text = p.Label1;
         Caption2.Text = p.Label2;
+        ToolTipService.SetToolTip(PreviewButton1, p.Link1);
+        ToolTipService.SetToolTip(PreviewButton2, p.Link2);
         PreviewButton1.Visibility = Visible(p.Label1.Length > 0);
         PreviewButton2.Visibility = Visible(p.Label2.Length > 0);
         RefreshStatus();
@@ -248,6 +254,9 @@ public sealed partial class MainPage : Page
             connected ? "Presence active" : live != null ? "Reconnecting…" : "Not sharing";
         CompactStatus.Text = live == null ? Status.Text : $"{Status.Text}  ·  {live.Profile}";
         StatusDot.Fill = (Brush)Application.Current.Resources[connected ? "Signal" : "Muted"];
+        StatusDot.Visibility = Visible(!busy);
+        Working.Visibility = Visible(busy);
+        Working.IsActive = busy;
         Guidance.Text = live != null
             ? !connected ? "Open Discord desktop to reconnect, or clear to stop trying."
               : same ? $"Sharing “{p.Profile}” on Discord." : $"“{live.Profile}” is active. Your changes are local until you apply them."
@@ -331,6 +340,15 @@ public sealed partial class MainPage : Page
                 _ => "Can’t connect to Discord. Open the desktop app, check your Application ID and try again."
             });
             Host.Restore();
+            if (ex is ArgumentException && !stop)
+            {
+                if (ex.Message.Contains("Application ID", StringComparison.Ordinal))
+                {
+                    Tabs.SelectedItem = Tabs.Items[0];
+                    EditApplicationId.Focus(FocusState.Programmatic);
+                }
+                Scroller.ChangeView(null, 0, null, true);
+            }
         }
         finally
         {
