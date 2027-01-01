@@ -1,9 +1,9 @@
 # made by 100x verify mutate
 # command: dotnet run --project tests/Studio.Checks -c Release
-# defect: src/PresenceStudio.Core/Presence.cs:103 edit: Seed payload defect
+# defect: src/PresenceStudio.Core/Presence.cs:108 edit: Seed payload defect
 # exit: 3762504530
-# digest: e889454207bd288f
-FAIL  payload. a planted defect made the check fail at src/PresenceStudio.Core/Presence.cs:103: edit: Seed payload defect (exit 3762504530)
+# digest: aa0024c95912423b
+FAIL  payload. a planted defect made the check fail at src/PresenceStudio.Core/Presence.cs:108: edit: Seed payload defect (exit 3762504530)
 Unhandled exception. System.Exception: FAILED: countdown bounds
    at Checks.Require(Boolean condition, String rule) in <project>\tests\Studio.Checks\Checks.cs:line 11
    at Checks.Run(String supplied) in <project>\tests\Studio.Checks\Checks.cs:line 45

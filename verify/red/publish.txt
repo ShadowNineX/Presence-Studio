@@ -1,12 +1,14 @@
 # made by 100x verify mutate
 # command: dotnet run --project tests/Studio.Checks -c Release
-# defect: src/PresenceStudio.Core/Session.cs:84 edit: Seed publish defect
+# defect: src/PresenceStudio.Core/Session.cs:102 edit: Seed publish defect
 # exit: 3762504530
-# digest: eb7fe9ce83090db0
-FAIL  publish. a planted defect made the check fail at src/PresenceStudio.Core/Session.cs:84: edit: Seed publish defect (exit 3762504530)
-PASS mapping and boundaries (21)
+# digest: 308dc00e6636fc92
+FAIL  publish. a planted defect made the check fail at src/PresenceStudio.Core/Session.cs:102: edit: Seed publish defect (exit 3762504530)
+PASS mapping and boundaries (34)
 PASS 28 invalid drafts and offline retry
 PASS profile persistence, export, backup and failed save
+PASS GitHub-only release, hash, download host and EXE checks (offline)
+PASS web preview addresses, redirects and size limits
 Unhandled exception. System.TimeoutException: Discord did not acknowledge SET_ACTIVITY in time.
  ---> System.OperationCanceledException: The operation was canceled.
    at System.Threading.CancellationToken.ThrowOperationCanceledException()
@@ -19,12 +21,12 @@ Unhandled exception. System.TimeoutException: Discord did not acknowledge SET_AC
    at DiscordPresenceSharp.DiscordPresenceClient.<>c__DisplayClass65_0.<<LockedAsync>b__0>d.MoveNext()
 --- End of stack trace from previous location ---
    at DiscordPresenceSharp.DiscordPresenceClient.LockedAsync[T](Func`2 action, CancellationToken token)
-   at PresenceStudio.Core.Session.CloseAsync() in <project>\src\PresenceStudio.Core\Session.cs:line 112
-   at PresenceStudio.Core.Session.CloseAsync() in <project>\src\PresenceStudio.Core\Session.cs:line 114
-   at PresenceStudio.Core.Session.DisposeAsync() in <project>\src\PresenceStudio.Core\Session.cs:line 124
-   at Checks.TestPendingClear(Presence draft) in <project>\tests\Studio.Checks\Checks.cs:line 173
-   at Checks.TestPendingClear(Presence draft) in <project>\tests\Studio.Checks\Checks.cs:line 173
-   at Checks.Run(String supplied) in <project>\tests\Studio.Checks\Checks.cs:line 84
-   at Checks.Run(String supplied) in <project>\tests\Studio.Checks\Checks.cs:line 125
+   at PresenceStudio.Core.Session.CloseAsync() in <project>\src\PresenceStudio.Core\Session.cs:line 130
+   at PresenceStudio.Core.Session.CloseAsync() in <project>\src\PresenceStudio.Core\Session.cs:line 132
+   at PresenceStudio.Core.Session.DisposeAsync() in <project>\src\PresenceStudio.Core\Session.cs:line 142
+   at Checks.TestLocalTime(Presence draft) in <project>\tests\Studio.Checks\Checks.cs:line 246
+   at Checks.TestLocalTime(Presence draft) in <project>\tests\Studio.Checks\Checks.cs:line 246
+   at Checks.Run(String supplied) in <project>\tests\Studio.Checks\Checks.cs:line 108
+   at Checks.Run(String supplied) in <project>\tests\Studio.Checks\Checks.cs:line 151
    at Program.<Main>$(String[] args) in <project>\tests\Studio.Checks\Program.cs:line 25
    at Program.<Main>(String[] args)

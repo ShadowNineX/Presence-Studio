@@ -144,3 +144,39 @@ ts	id	event	commit	hash	note	result
 2027-01-01T12:07:40Z	native	run	aa3bd7d	208453072e012093	exit 0, 31.2 s	holds
 2027-01-01T12:09:18Z	native	mutate	aa3bd7d	208453072e012093	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/native.txt	killed 1 of 1
 2027-01-01T12:09:18Z	native	sync	aa3bd7d	208453072e012093	Reviewed recurring notification checks and whitespace-safe caption rendering. The portable workflow retains a draft after closing or hiding.	holds
+2027-01-01T12:46:55Z	library	run	70793ef	084a12b860bc77aa	exit 0, 7.7 s	holds
+2027-01-01T12:47:13Z	library	mutate	70793ef	084a12b860bc77aa	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/library.txt	killed 1 of 1
+2027-01-01T12:47:13Z	library	sync	70793ef	084a12b860bc77aa	Reviewed local time rollover and offset changes against the acknowledged activity. Confirmed web preview consent and clock settings survive a restart and queued Clear is last.	holds
+2027-01-01T12:47:13Z	publish	run	70793ef	391c2fbe9b2f5b1c	exit 0, 7.2 s	holds
+2027-01-01T12:47:32Z	publish	mutate	70793ef	391c2fbe9b2f5b1c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/publish.txt	killed 1 of 1
+2027-01-01T12:47:32Z	publish	sync	70793ef	391c2fbe9b2f5b1c	Reviewed local time rollover and offset changes against the acknowledged activity. Confirmed web preview consent and clock settings survive a restart and queued Clear is last.	holds
+2027-01-01T12:47:32Z	guard	run	70793ef	1234ba793001503b	exit 0, 7.2 s	holds
+2027-01-01T12:47:49Z	guard	mutate	70793ef	1234ba793001503b	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/guard.txt	killed 1 of 1
+2027-01-01T12:47:49Z	guard	sync	70793ef	1234ba793001503b	Reviewed local time rollover and offset changes against the acknowledged activity. Confirmed web preview consent and clock settings survive a restart and queued Clear is last.	holds
+2027-01-01T12:47:49Z	payload	run	70793ef	1234ba793001503b	exit 0, 7.3 s	holds
+2027-01-01T12:48:06Z	payload	mutate	70793ef	1234ba793001503b	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/payload.txt	killed 1 of 1
+2027-01-01T12:48:06Z	payload	sync	70793ef	1234ba793001503b	Reviewed local time rollover and offset changes against the acknowledged activity. Confirmed web preview consent and clock settings survive a restart and queued Clear is last.	holds
+2027-01-01T12:48:06Z	privacy	run	70793ef	084a12b860bc77aa	exit 0, 7.2 s	holds
+2027-01-01T12:48:23Z	privacy	mutate	70793ef	084a12b860bc77aa	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/privacy.txt	killed 1 of 1
+2027-01-01T12:48:23Z	privacy	sync	70793ef	084a12b860bc77aa	Reviewed local time rollover and offset changes against the acknowledged activity. Confirmed web preview consent and clock settings survive a restart and queued Clear is last.	holds
+2027-01-01T12:48:24Z	wait	run	70793ef	391c2fbe9b2f5b1c	exit 0, 7.3 s	holds
+2027-01-01T12:48:40Z	wait	mutate	70793ef	391c2fbe9b2f5b1c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/wait.txt	killed 1 of 1
+2027-01-01T12:48:40Z	wait	sync	70793ef	391c2fbe9b2f5b1c	Reviewed local time rollover and offset changes against the acknowledged activity. Confirmed web preview consent and clock settings survive a restart and queued Clear is last.	holds
+2027-01-01T12:48:41Z	system	run	70793ef	02996529f80a4077	exit 0, 7.3 s	holds
+2027-01-01T12:49:01Z	system	mutate	70793ef	02996529f80a4077	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/system.txt	killed 1 of 1
+2027-01-01T12:49:01Z	system	sync	70793ef	02996529f80a4077	Reviewed local time rollover and offset changes against the acknowledged activity. Confirmed web preview consent and clock settings survive a restart and queued Clear is last.	holds
+2027-01-01T12:51:47Z	library	run	c1c8f1a	58a1d1cf1962bb5e	exit 0, 7.7 s	holds
+2027-01-01T12:52:04Z	library	mutate	c1c8f1a	58a1d1cf1962bb5e	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/library.txt	killed 1 of 1
+2027-01-01T12:52:04Z	library	sync	c1c8f1a	58a1d1cf1962bb5e	Reviewed the v1.0 profile upgrade, both anonymous image slots and the last confirmed activity. Verified per-profile web image consent with the old JSON format, retry after a refused clock correction, and clear ordering.	holds
+2027-01-01T12:52:04Z	privacy	run	c1c8f1a	58a1d1cf1962bb5e	exit 0, 7.3 s	holds
+2027-01-01T12:52:23Z	privacy	mutate	c1c8f1a	58a1d1cf1962bb5e	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/privacy.txt	killed 1 of 1
+2027-01-01T12:52:23Z	privacy	sync	c1c8f1a	58a1d1cf1962bb5e	Reviewed the v1.0 profile upgrade, both anonymous image slots and the last confirmed activity. Verified per-profile web image consent with the old JSON format, retry after a refused clock correction, and clear ordering.	holds
+2027-01-01T12:52:23Z	system	run	c1c8f1a	37c1fd4eaee45794	exit 0, 7.4 s	holds
+2027-01-01T12:52:43Z	system	mutate	c1c8f1a	37c1fd4eaee45794	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/system.txt	killed 1 of 1
+2027-01-01T12:52:43Z	system	sync	c1c8f1a	37c1fd4eaee45794	Reviewed the v1.0 profile upgrade, both anonymous image slots and the last confirmed activity. Verified per-profile web image consent with the old JSON format, retry after a refused clock correction, and clear ordering.	holds
+2027-01-01T12:53:23Z	native	run	c1c8f1a	440deca4f5b8dcd0	exit 0, 30.8 s	holds
+2027-01-01T12:54:56Z	native	mutate	c1c8f1a	440deca4f5b8dcd0	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/native.txt	killed 1 of 1
+2027-01-01T12:54:56Z	native	sync	c1c8f1a	440deca4f5b8dcd0	Verified v1.1.0 startup, WinUI tray restoration and setup isolation including a hidden upgrade profile. The seeded draft-reset edit must fail on relaunch.	holds
+2027-01-01T12:58:16Z	native	run	668238c	374963c9f8e92ebd	exit 0, 32.5 s	holds
+2027-01-01T12:59:57Z	native	mutate	668238c	374963c9f8e92ebd	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/native.txt	killed 1 of 1
+2027-01-01T12:59:57Z	native	sync	668238c	374963c9f8e92ebd	Verified v1.1.0 startup, WinUI tray restoration and setup isolation including a hidden upgrade profile. The seeded draft-reset edit must fail on relaunch.	holds

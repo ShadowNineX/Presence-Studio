@@ -1,27 +1,31 @@
 # made by 100x verify mutate
 # command: dotnet publish src/PresenceStudio -c Release -p:StudioPortableRelease=true -o artifacts/smoke && pwsh -NoProfile -File tests/Smoke.ps1 -App artifacts/smoke/PresenceStudio.exe
-# defect: src/PresenceStudio/MainPage.xaml.cs:130 edit: Drop restored details on relaunch
+# defect: src/PresenceStudio/MainPage.xaml.cs:152 edit: Drop restored details on relaunch
 # exit: 1
-# digest: 8f9077e867848347
-FAIL  native. a planted defect made the check fail at src/PresenceStudio/MainPage.xaml.cs:130: edit: Drop restored details on relaunch (exit 1)
+# digest: 80b2fbe6b78979f9
+FAIL  native. a planted defect made the check fail at src/PresenceStudio/MainPage.xaml.cs:152: edit: Drop restored details on relaunch (exit 1)
 Determining projects to restore...
   All projects are up-to-date for restore.
   PresenceStudio.Core -> <project>\src\PresenceStudio.Core\bin\Release\net11.0\PresenceStudio.Core.dll
   PresenceStudio -> <project>\src\PresenceStudio\bin\Release\net11.0-windows10.0.26100.0\win-x64\PresenceStudio.dll
   PresenceStudio -> <project>\artifacts\smoke\
-Set value on txt-editdetails-2384
-Invoked btn-settings-2366 via InvokePattern
-Invoked btn-uisounds-23a6 via TogglePattern
-Invoked btn-startintray-23ae via TogglePattern
-Invoked btn-minimizetotray-23b1 via TogglePattern
-Invoked btn-closebutton-23c8 via InvokePattern
-Invoked btn-minimize-d96b via InvokePattern
-Invoked btn-settings-2366 via InvokePattern
-Invoked btn-secondarybutton-23f0 via InvokePattern
-Invoked btn-settings-9458 via InvokePattern
-Invoked btn-secondarybutton-94b7 via InvokePattern
-Exception: <project>\tests\Smoke.ps1:77
+Set value on txt-editdetails-2526
+Invoked itm-images-250e via SelectionItemPattern
+Set value on txt-editlarge-2544
+Set value on txt-editlarge-2544
+Invoked itm-activity-250c via SelectionItemPattern
+Invoked btn-settings-2508 via InvokePattern
+Invoked btn-uisounds-2569 via TogglePattern
+Invoked btn-startintray-2575 via TogglePattern
+Invoked btn-minimizetotray-2578 via TogglePattern
+Invoked btn-closebutton-2591 via InvokePattern
+Invoked btn-minimize-f9bd via InvokePattern
+Invoked btn-settings-2508 via InvokePattern
+Invoked btn-secondarybutton-25bf via InvokePattern
+Invoked btn-settings-4e68 via InvokePattern
+Invoked btn-secondarybutton-4ece via InvokePattern
+Exception: <project>\tests\Smoke.ps1:85
 Line |
-  77 |      if (!$restored) { throw 'Draft did not survive restart.' }
+  85 |      if (!$restored) { throw 'Draft did not survive restart.' }
      |                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
      | Draft did not survive restart.

@@ -1,19 +1,20 @@
 # made by 100x verify mutate
 # command: dotnet run --project tests/Studio.Checks -c Release
-# defect: src/PresenceStudio.Core/Session.cs:112 edit: Seed system defect
+# defect: src/PresenceStudio.Core/Session.cs:130 edit: Seed system defect
 # exit: 3762504530
-# digest: 63c99299088dcfb1
-FAIL  system. a planted defect made the check fail at src/PresenceStudio.Core/Session.cs:112: edit: Seed system defect (exit 3762504530)
+# digest: 6a63942a7a60dc20
+FAIL  system. a planted defect made the check fail at src/PresenceStudio.Core/Session.cs:130: edit: Seed system defect (exit 3762504530)
 PASS mapping and boundaries (34)
 PASS 28 invalid drafts and offline retry
 PASS profile persistence, export, backup and failed save
-PASS GitHub release, asset and MSIX identity fixtures (no network or installation)
-Unhandled exception. System.Exception: FAILED: queued clear is last
+PASS GitHub-only release, hash, download host and EXE checks (offline)
+PASS web preview addresses, redirects and size limits
+Unhandled exception. System.Exception: FAILED: clear follows clock refresh
    at Checks.Require(Boolean condition, String rule) in <project>\tests\Studio.Checks\Checks.cs:line 11
-   at Checks.TestPendingClear(Presence draft) in <project>\tests\Studio.Checks\Checks.cs:line 195
-   at Checks.TestPendingClear(Presence draft) in <project>\tests\Studio.Checks\Checks.cs:line 197
-   at Checks.TestPendingClear(Presence draft) in <project>\tests\Studio.Checks\Checks.cs:line 197
+   at Checks.TestLocalTime(Presence draft) in <project>\tests\Studio.Checks\Checks.cs:line 244
+   at Checks.TestLocalTime(Presence draft) in <project>\tests\Studio.Checks\Checks.cs:line 249
+   at Checks.TestLocalTime(Presence draft) in <project>\tests\Studio.Checks\Checks.cs:line 249
    at Checks.Run(String supplied) in <project>\tests\Studio.Checks\Checks.cs:line 108
-   at Checks.Run(String supplied) in <project>\tests\Studio.Checks\Checks.cs:line 149
+   at Checks.Run(String supplied) in <project>\tests\Studio.Checks\Checks.cs:line 151
    at Program.<Main>$(String[] args) in <project>\tests\Studio.Checks\Program.cs:line 25
    at Program.<Main>(String[] args)
