@@ -206,6 +206,15 @@ public sealed partial class MainPage : Page
             ActivityType.Watching => "Watching", _ => "Competing in"
         };
         PreviewName.Text = string.IsNullOrWhiteSpace(p.Name) ? "Application name" : p.Name.Trim();
+        string label = p.Display switch
+        {
+            StatusDisplayType.State => p.State.Trim(),
+            StatusDisplayType.Details => p.Details.Trim(),
+            _ => PreviewName.Text
+        };
+        Member.Text = label == "" ? $"Add {p.Display.ToString().ToLowerInvariant()}" :
+            $"{(p.Type == ActivityType.Playing ? "Playing" : PreviewType.Text)} {label}";
+        ToolTipService.SetToolTip(Member, Member.Text);
         Line(PreviewDetails, p.Details);
         Line(PreviewState, p.State + (p.Size != "" && p.Capacity != "" ? $" ({p.Size} of {p.Capacity})" : ""));
         Art.Glyph = p.Large.Length > 0 ? "\uEB9F" : p.Type switch
@@ -236,7 +245,7 @@ public sealed partial class MainPage : Page
         Guidance.Text = live != null
             ? !connected ? "Open Discord desktop to reconnect, or clear to stop trying."
               : same ? $"Sharing “{p.Profile}” on Discord." : $"“{live.Profile}” is active. Your changes are local until you apply them."
-            : string.IsNullOrWhiteSpace(p.ApplicationId) ? "Enter your Application ID and open Discord desktop to share this presence."
+            : string.IsNullOrWhiteSpace(p.ApplicationId) ? "Create or select an app in the Developer Portal. Copy its Application ID here, then open Discord desktop."
             : "Open Discord desktop and enable activity sharing to show this on your profile.";
         Apply.IsEnabled = CompactApply.IsEnabled = !busy;
         CompactApply.Content = ApplyLabel.Text = live == null ? "Set presence" : "Update presence";

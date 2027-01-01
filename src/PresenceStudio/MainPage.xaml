@@ -33,7 +33,7 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <StackPanel x:Name="Form" Padding="32,10,34,32" Spacing="18">
                     <TextBlock Text="Edit presence" Style="{StaticResource TitleTextBlockStyle}"/>
-                    <SelectorBar x:Name="Tabs" Margin="-12,-10,0,-6" SelectionChanged="TabChanged">
+                    <SelectorBar x:Name="Tabs" Margin="-12,-10,0,-6" SelectionChanged="TabChanged" AutomationProperties.Name="Edit section">
                         <SelectorBarItem Text="Activity" IsSelected="True"/>
                         <SelectorBarItem Text="Images"/>
                         <SelectorBarItem Text="Buttons"/>
@@ -45,7 +45,12 @@
                     <StackPanel x:Name="ActivityPanel" Spacing="16">
                         <StackPanel Spacing="4">
                             <TextBox x:Name="EditApplicationId" Header="Discord Application ID" PlaceholderText="Paste your Application ID" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Discord Application ID"/>
-                            <HyperlinkButton Content="Get an ID from the Developer Portal" Margin="-10,-2,0,-6" Foreground="{ThemeResource Signal}" NavigateUri="https://discord.com/developers/applications"/>
+                            <HyperlinkButton Margin="-10,-2,0,-6" Foreground="{ThemeResource Signal}" NavigateUri="https://discord.com/developers/applications" AutomationProperties.Name="Open Discord Developer Portal">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="Open Developer Portal"/>
+                                    <FontIcon Glyph="&#xE8A7;" FontSize="12"/>
+                                </StackPanel>
+                            </HyperlinkButton>
                         </StackPanel>
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><ComboBox x:Name="Kind" Header="Activity type" HorizontalAlignment="Stretch" SelectionChanged="Edited"><x:String>Playing</x:String><x:String>Listening</x:String><x:String>Watching</x:String><x:String>Competing</x:String></ComboBox><ComboBox Grid.Column="1" x:Name="Display" Header="Show in member list" HorizontalAlignment="Stretch" SelectionChanged="Edited"><x:String>Name</x:String><x:String>State</x:String><x:String>Details</x:String></ComboBox></Grid>
                         <TextBox x:Name="EditName" Header="Activity name" PlaceholderText="Use the Discord application name" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Activity name"/>
@@ -95,7 +100,7 @@
                         </Grid>
                         <Border Background="{ThemeResource Surface}" CornerRadius="12">
                             <StackPanel>
-                                <Image Source="Assets/Dusk.svg" Stretch="Uniform" HorizontalAlignment="Stretch" AutomationProperties.AccessibilityView="Raw"/>
+                                <Image Source="Assets/Dusk.svg" Stretch="Uniform" HorizontalAlignment="Stretch" AutomationProperties.AccessibilityView="Raw" ToolTipService.ToolTip="Studio artwork is only shown here."/>
                                 <StackPanel Spacing="10" Padding="18,16,18,20">
                                     <TextBlock x:Name="PreviewType" FontWeight="SemiBold" Foreground="{ThemeResource Muted}" FontSize="13"/>
                                     <Grid ColumnSpacing="15">
@@ -120,6 +125,12 @@
                                 </StackPanel>
                             </StackPanel>
                         </Border>
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <TextBlock Text="Member list" Style="{StaticResource Hint}"/>
+                            <TextBlock Grid.Column="1" x:Name="Member" TextAlignment="Right" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        </Grid>
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
                         <StackPanel Spacing="6">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Ellipse x:Name="StatusDot" Width="9" Height="9" Fill="{ThemeResource Muted}"/>

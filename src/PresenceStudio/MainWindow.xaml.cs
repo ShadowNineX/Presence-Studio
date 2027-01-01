@@ -28,7 +28,9 @@ public sealed partial class MainWindow : Window
             presenter.PreferredMinimumWidth = (int)(430 * dpi);
             presenter.PreferredMinimumHeight = (int)(420 * dpi);
         }
+        Shell.ActualThemeChanged += (_, _) => UpdateCaption();
         ApplySettings();
+        UpdateCaption();
         tray = new Tray(this);
         AppWindow.Closing += (_, e) =>
         {
@@ -38,6 +40,14 @@ public sealed partial class MainWindow : Window
             if (Editor.Data.CloseToTray && tray.Available && Editor.Save()) AppWindow.Hide();
             else Quit();
         };
+    }
+
+    private void UpdateCaption()
+    {
+        if (!AppWindowTitleBar.IsCustomizationSupported()) return;
+        var text = Shell.ActualTheme == ElementTheme.Light ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White;
+        AppWindow.TitleBar.ButtonForegroundColor = text;
+        AppWindow.TitleBar.ButtonInactiveForegroundColor = text;
     }
 
     internal void ApplySettings()
