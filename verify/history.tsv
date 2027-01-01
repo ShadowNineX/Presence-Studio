@@ -38,3 +38,15 @@ ts	id	event	commit	hash	note	result
 2027-01-01T11:04:27Z	native	add	34c2faa	bf63892df8b4f2da	On Windows desktop a minimized or closed window restores, duplicate starts reuse one process, and the draft survives start in tray.	unchecked
 2027-01-01T11:04:32Z	native	run	34c2faa	bf63892df8b4f2da	exit 0, 19.3 s	holds
 2027-01-01T11:05:30Z	native	mutate	34c2faa	bf63892df8b4f2da	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/native.txt	killed 1 of 1
+2027-01-01T11:06:54Z	library	run	1ea1fc7	5f01febae9e32242	exit 0, 3.4 s	holds
+2027-01-01T11:07:03Z	library	mutate	1ea1fc7	5f01febae9e32242	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/library.txt	killed 1 of 1
+2027-01-01T11:07:04Z	library	sync	1ea1fc7	5f01febae9e32242	Reread the default Theme and WinUI resource changes. Startup now follows Windows, with consent and IPC behavior unchanged.	holds
+2027-01-01T11:07:04Z	privacy	run	1ea1fc7	5f01febae9e32242	exit 0, 3.5 s	holds
+2027-01-01T11:07:13Z	privacy	mutate	1ea1fc7	5f01febae9e32242	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/privacy.txt	killed 1 of 1
+2027-01-01T11:07:13Z	privacy	sync	1ea1fc7	5f01febae9e32242	Reread the default Theme and WinUI resource changes. Startup now follows Windows, with consent and IPC behavior unchanged.	holds
+2027-01-01T11:07:13Z	system	run	1ea1fc7	534ecc308d44feb9	exit 0, 3.5 s	holds
+2027-01-01T11:07:24Z	system	mutate	1ea1fc7	534ecc308d44feb9	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/system.txt	killed 1 of 1
+2027-01-01T11:07:24Z	system	sync	1ea1fc7	534ecc308d44feb9	Reread the default Theme and WinUI resource changes. Startup now follows Windows, with consent and IPC behavior unchanged.	holds
+2027-01-01T11:07:24Z	native	run	1ea1fc7	986fe18739938335	exit 0, 17.1 s	holds
+2027-01-01T11:08:18Z	native	mutate	1ea1fc7	986fe18739938335	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/native.txt	killed 1 of 1
+2027-01-01T11:08:18Z	native	sync	1ea1fc7	986fe18739938335	Reread the default Theme and WinUI resource changes. Startup now follows Windows, with consent and IPC behavior unchanged.	holds
