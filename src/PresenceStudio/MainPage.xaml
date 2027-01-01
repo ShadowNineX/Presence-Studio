@@ -2,8 +2,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid x:Name="Body" SizeChanged="LayoutChanged">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
-        <Grid Padding="32,10,32,18" ColumnSpacing="10" x:Name="Toolbar">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid Padding="32,10,32,18" ColumnSpacing="10" x:Name="Toolbar" MaxWidth="1350">
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <ComboBox x:Name="Profiles" AutomationProperties.Name="Profile" MinWidth="170" MaxWidth="300" SelectionChanged="SwitchProfile"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
@@ -127,7 +127,7 @@
                             </StackPanel>
                             <TextBlock x:Name="Guidance" Style="{StaticResource Hint}"/>
                         </StackPanel>
-                        <Grid ColumnSpacing="8">
+                        <Grid ColumnSpacing="8" x:Name="Actions">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <Button x:Name="Apply" Click="OnApply" HorizontalAlignment="Stretch" MinHeight="44" FontWeight="SemiBold" Background="{ThemeResource Signal}" Foreground="{ThemeResource OnSignal}" CornerRadius="8">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -141,5 +141,12 @@
                 </Border>
             </Grid>
         </ScrollViewer>
+        <Grid Grid.Row="3" x:Name="Dock" Visibility="Collapsed" Padding="16,10" Background="{ThemeResource Pane}" ColumnSpacing="8">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Button Content="Preview" Click="JumpToPreview" MinHeight="40"/>
+            <Button x:Name="CompactApply" Click="OnApply" Grid.Column="1" MinHeight="40" Background="{ThemeResource Signal}"
+                Foreground="{ThemeResource OnSignal}" HorizontalAlignment="Stretch" FontWeight="SemiBold"/>
+            <Button x:Name="CompactClear" Grid.Column="2" Content="Clear" Click="OnClear" MinHeight="40"/>
+        </Grid>
     </Grid>
 </Page>

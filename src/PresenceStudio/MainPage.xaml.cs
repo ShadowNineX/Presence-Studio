@@ -46,6 +46,8 @@ public sealed partial class MainPage : Page
         var width = e.NewSize.Width;
         var scale = new Windows.UI.ViewManagement.UISettings().TextScaleFactor;
         bool stacked = width < 870 * Math.Min(scale, 1.4);
+        Dock.Visibility = Visible(stacked);
+        Actions.Visibility = Visible(!stacked);
         Left.Width = new GridLength(3, GridUnitType.Star);
         Right.Width = new GridLength(stacked ? 0 : 2, GridUnitType.Star);
         Grid.SetColumn(Monitor, stacked ? 0 : 1);
@@ -54,12 +56,15 @@ public sealed partial class MainPage : Page
         Form.Padding = new Thickness(edge, 10, edge, 26);
         Monitor.Margin = new Thickness(stacked ? edge : 0, 6, edge, 26);
         Toolbar.Padding = new Thickness(edge, 10, edge, 16);
-        Profiles.MaxWidth = Math.Clamp(width - 230, 170, 300);
+        Profiles.MaxWidth = Math.Clamp(width - (width < 640 ? 188 : 360), 170, 300);
         Saved.Visibility = width < 640 ? Visibility.Collapsed : Visibility.Visible;
         bool compact = (stacked ? width : width * .6) - 2 * edge < 405 * scale;
         Tabs.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         CompactTabs.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private void JumpToPreview(object sender, RoutedEventArgs e) =>
+        Scroller.ChangeView(null, Scroller.ScrollableHeight, null);
 
     private void CompactChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -232,10 +237,11 @@ public sealed partial class MainPage : Page
               : same ? $"Sharing “{p.Profile}” on Discord." : $"“{live.Profile}” is active. Your changes are local until you apply them."
             : string.IsNullOrWhiteSpace(p.ApplicationId) ? "Enter your Application ID and open Discord desktop to share this presence."
             : "Open Discord desktop and enable activity sharing to show this on your profile.";
-        Apply.IsEnabled = !busy;
-        ApplyLabel.Text = live == null ? "Set presence" : "Update presence";
-        Clear.Visibility = Visible(live != null);
-        Clear.IsEnabled = !busy;
+        Apply.IsEnabled = CompactApply.IsEnabled = !busy;
+        CompactApply.Content = ApplyLabel.Text = live == null ? "Set presence" : "Update presence";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Apply, ApplyLabel.Text);
+        Clear.Visibility = CompactClear.Visibility = Visible(live != null);
+        Clear.IsEnabled = CompactClear.IsEnabled = !busy;
         var elapsed = DateTimeOffset.UtcNow - (same ? session.Started ?? opened : opened);
         string timer = p.Clock switch
         {
