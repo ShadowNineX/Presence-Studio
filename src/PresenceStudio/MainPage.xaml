@@ -8,7 +8,7 @@
             <ComboBox x:Name="Profiles" AutomationProperties.Name="Profile" MinWidth="170" MaxWidth="300" SelectionChanged="SwitchProfile">
                 <ComboBox.ItemTemplate>
                     <DataTemplate>
-                        <Grid ToolTipService.ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                        <Grid HorizontalAlignment="Left" ToolTipService.ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
                             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <TextBlock Text="{Binding Head}" TextTrimming="CharacterEllipsis"/>
                             <TextBlock Grid.Column="1" Text="{Binding Tail}"/>

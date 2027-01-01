@@ -110,7 +110,7 @@ public sealed partial class MainPage
         {
             Content = panel,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Padding = new Thickness(0, 0, 12, 0)
+            Padding = new Thickness(4, 4, 16, 4)
         };
         // Keep the title and commands in reach. Constrain the scrolling region
         // even when ContentDialog measures its content with infinite height.

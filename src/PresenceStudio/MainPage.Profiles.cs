@@ -9,7 +9,7 @@ public sealed partial class MainPage
 {
     public sealed record ProfileCaption(string Name)
     {
-        private readonly int split = System.Globalization.StringInfo.ParseCombiningCharacters(Name) is { Length: > 6 } starts
+        private readonly int split = System.Globalization.StringInfo.ParseCombiningCharacters(Name) is { Length: > 12 } starts
             ? starts[^5] : Name.Length;
         public string Head => Name[..split];
         public string Tail => Name[split..];
