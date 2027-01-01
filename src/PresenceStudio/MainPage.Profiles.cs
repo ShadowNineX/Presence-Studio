@@ -7,6 +7,15 @@ namespace PresenceStudio;
 
 public sealed partial class MainPage
 {
+    public sealed record ProfileCaption(string Name)
+    {
+        private readonly int split = System.Globalization.StringInfo.ParseCombiningCharacters(Name) is { Length: > 6 } starts
+            ? starts[^5] : Name.Length;
+        public string Head => Name[..split];
+        public string Tail => Name[split..];
+        public override string ToString() => Name;
+    }
+
     private void SwitchProfile(object sender, SelectionChangedEventArgs e)
     {
         if (loading || Profiles.SelectedIndex < 0 || Profiles.SelectedIndex == Data.Selected) return;
@@ -18,6 +27,7 @@ public sealed partial class MainPage
     {
         Notice.IsOpen = false;
         LoadProfile();
+        Scroller.ChangeView(null, 0, null, true);
         ScheduleSave();
     }
 

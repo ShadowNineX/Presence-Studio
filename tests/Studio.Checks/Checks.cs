@@ -53,6 +53,26 @@ internal static class Checks
         Require((draft with { Name = new string('é', 64) }).Compose(now).Name!.Length == 64, "UTF-8 boundary");
         Require((draft with { Size = "1", Capacity = "1" }).Compose(now).Party?.Size == 1, "full party valid");
         Require((draft with { Size = "1", Capacity = "10000" }).Compose(now).Party?.Capacity == 10000, "maximum capacity");
+        var competing = draft with { Type = ActivityType.Competing };
+        Require(competing.PartyConflict() && competing.TimerConflict(), "both incompatible controls flagged");
+        var blank = competing with { Size = " ", Capacity = " ", Clock = ClockMode.None };
+        Require(!blank.PartyConflict() && !blank.TimerConflict() && blank.Compose(now).Party == null,
+            "blank optional fields are absent from preview and activity");
+        foreach (var (bad, field) in new (Presence, string)[]
+        {
+            (draft with { ApplicationId = "" }, nameof(Presence.ApplicationId)),
+            (draft with { StateUrl = "bad" }, nameof(Presence.StateUrl)),
+            (draft with { LargeUrl = "file:///local" }, nameof(Presence.LargeUrl)),
+            (draft with { Link1 = "" }, nameof(Presence.Link1)),
+            (draft with { Label2 = " " }, nameof(Presence.Label2)),
+            (competing, nameof(Presence.Size)),
+            (blank with { Clock = ClockMode.Elapsed }, nameof(Presence.Clock)),
+            (draft with { Clock = ClockMode.Custom, End = "bad" }, nameof(Presence.End))
+        })
+        {
+            try { bad.Compose(now); throw new Exception($"Accepted invalid {field}"); }
+            catch (DraftError error) { Require(error.Field == field, $"focus invalid {field}"); }
+        }
         Console.WriteLine($"PASS mapping and boundaries ({count})");
 
         int opened = 0;

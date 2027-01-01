@@ -57,6 +57,8 @@ public sealed partial class MainPage : Page
         var scale = new Windows.UI.ViewManagement.UISettings().TextScaleFactor;
         bool stacked = width < 870 * Math.Min(scale, 1.4);
         Dock.Visibility = Visible(stacked);
+        ShareStatus.Visibility = Visible(!stacked);
+        Banner.Visibility = Visible(!stacked || e.NewSize.Height >= 680);
         Actions.Visibility = Visible(!stacked);
         Left.Width = new GridLength(3, GridUnitType.Star);
         Right.Width = new GridLength(stacked ? 0 : 2, GridUnitType.Star);
@@ -73,8 +75,12 @@ public sealed partial class MainPage : Page
         CompactTabs.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void JumpToPreview(object sender, RoutedEventArgs e) =>
-        Scroller.ChangeView(null, Scroller.ScrollableHeight, null);
+    private void JumpToPreview(object sender, RoutedEventArgs e)
+    {
+        FrameworkElement target = Monitor.ActualHeight <= Scroller.ViewportHeight ? Monitor : PreviewType;
+        double top = target.TransformToVisual(Workspace).TransformPoint(default).Y;
+        Scroller.ChangeView(null, Math.Clamp(top - 16, 0, Scroller.ScrollableHeight), null);
+    }
 
     private void CompactChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -96,9 +102,11 @@ public sealed partial class MainPage : Page
     private void LoadProfile()
     {
         loading = true;
-        Profiles.ItemsSource = Data.Profiles.Select(p => p.Profile).ToList();
+        Profiles.ItemsSource = Data.Profiles.Select(p => new ProfileCaption(p.Profile)).ToList();
         Profiles.SelectedIndex = Data.Selected;
         var p = Data.Current;
+        ToolTipService.SetToolTip(Profiles, p.Profile);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Profiles, $"Profile, {p.Profile}");
         EditApplicationId.Text = p.ApplicationId;
         EditName.Text = p.Name;
         EditDetails.Text = p.Details;
@@ -243,21 +251,30 @@ public sealed partial class MainPage : Page
             $"{(p.Type == ActivityType.Playing ? "Playing" : PreviewType.Text)} {label}";
         ToolTipService.SetToolTip(Member, Member.Text);
         Line(PreviewDetails, p.Details);
-        Line(PreviewState, p.State + (p.Size != "" && p.Capacity != "" ? $" ({p.Size} of {p.Capacity})" : ""));
-        Art.Glyph = p.Large.Length > 0 ? "\uEB9F" : p.Type switch
+        Line(TimingIssue, (p.PartyConflict(), p.TimerConflict()) switch
+        {
+            (true, true) => "Time & party · Remove the party and turn off the timer for Competing.",
+            (true, false) => "Time & party · Only Playing supports a party. Clear both size fields to continue.",
+            (false, true) => "Time & party · Turn off the timer for Competing.",
+            _ => ""
+        });
+        var party = !p.PartyConflict() && !string.IsNullOrWhiteSpace(p.Size) && !string.IsNullOrWhiteSpace(p.Capacity)
+            ? $" ({p.Size.Trim()} of {p.Capacity.Trim()})" : "";
+        Line(PreviewState, p.State.Trim() + party);
+        Art.Glyph = !string.IsNullOrWhiteSpace(p.Large) ? "\uEB9F" : p.Type switch
         {
             ActivityType.Playing => "\uE7FC", ActivityType.Listening => "\uE8D6",
             ActivityType.Watching => "\uE714", _ => "\uE735"
         };
         ToolTipService.SetToolTip(ArtFrame, string.IsNullOrWhiteSpace(p.LargeText) ? p.Large : p.LargeText);
         ToolTipService.SetToolTip(SmallArt, string.IsNullOrWhiteSpace(p.SmallText) ? p.Small : p.SmallText);
-        SmallArt.Visibility = Visible(p.Small.Length > 0);
-        Caption1.Text = p.Label1;
-        Caption2.Text = p.Label2;
+        SmallArt.Visibility = Visible(!string.IsNullOrWhiteSpace(p.Small));
+        Caption1.Text = p.Label1.Trim();
+        Caption2.Text = p.Label2.Trim();
         ToolTipService.SetToolTip(PreviewButton1, p.Link1);
         ToolTipService.SetToolTip(PreviewButton2, p.Link2);
-        PreviewButton1.Visibility = Visible(p.Label1.Length > 0);
-        PreviewButton2.Visibility = Visible(p.Label2.Length > 0);
+        PreviewButton1.Visibility = Visible(Caption1.Text.Length > 0);
+        PreviewButton2.Visibility = Visible(Caption2.Text.Length > 0);
         RefreshStatus();
     }
 
@@ -292,10 +309,10 @@ public sealed partial class MainPage : Page
             ClockMode.Elapsed => Format(elapsed) + " elapsed",
             ClockMode.Countdown when int.TryParse(p.Minutes, out int m) && m is > 0 and <= 10080 =>
                 Format(TimeSpan.FromMinutes(m) - elapsed) + " left",
-            ClockMode.Custom => string.Join(" – ", new[] { p.Start, p.End }.Where(v => v.Length > 0)),
+            ClockMode.Custom => string.Join(" – ", new[] { p.Start.Trim(), p.End.Trim() }.Where(v => v.Length > 0)),
             _ => ""
         };
-        Line(PreviewTimer, timer);
+        Line(PreviewTimer, p.TimerConflict() ? "" : timer);
         static string Format(TimeSpan t) => t < TimeSpan.Zero ? "0:00" :
             t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
     }
@@ -364,12 +381,8 @@ public sealed partial class MainPage : Page
             if (ex is ArgumentException)
             {
                 validationError = ex.Message;
-                if (ex.Message.Contains("Application ID", StringComparison.Ordinal))
-                {
-                    Tabs.SelectedItem = Tabs.Items[0];
-                    EditApplicationId.Focus(FocusState.Programmatic);
-                }
-                Scroller.ChangeView(null, 0, null, true);
+                if (ex is DraftError error && (resume == null || resume == Data.Current))
+                    FocusField(error.Field);
             }
         }
         finally
@@ -379,6 +392,28 @@ public sealed partial class MainPage : Page
             busy = false;
             if (!quitting) RefreshStatus();
         }
+    }
+
+    private void FocusField(string field)
+    {
+        int tab = field switch
+        {
+            nameof(Presence.Large) or nameof(Presence.LargeText) or nameof(Presence.LargeUrl)
+                or nameof(Presence.Small) or nameof(Presence.SmallText) or nameof(Presence.SmallUrl) => 1,
+            nameof(Presence.Label1) or nameof(Presence.Label2) or nameof(Presence.Link1) or nameof(Presence.Link2) => 2,
+            nameof(Presence.Clock) or nameof(Presence.Minutes) or nameof(Presence.Start) or nameof(Presence.End)
+                or nameof(Presence.Size) or nameof(Presence.Capacity) => 3,
+            _ => 0
+        };
+        Tabs.SelectedItem = Tabs.Items[tab];
+        if (field is nameof(Presence.DetailsUrl) or nameof(Presence.StateUrl)) Links.IsExpanded = true;
+        var target = field == nameof(Presence.Clock) ? Clock : FindName("Edit" + field) as Control;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (quitting || target == null) return;
+            target.Focus(FocusState.Programmatic);
+            target.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false, VerticalAlignmentRatio = .45 });
+        });
     }
 
     internal async Task ShutdownAsync()

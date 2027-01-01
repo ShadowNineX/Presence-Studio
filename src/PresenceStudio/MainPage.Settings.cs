@@ -106,8 +106,24 @@ public sealed partial class MainPage
             Text = "Presence Studio 1.0   ·   DiscordPresenceSharp 0.2.2\nProfiles stay on this PC. Exports include your Application ID and links.",
             TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .8, Margin = new(0, 8, 0, 0)
         });
-        dialog.Content = panel;
-        var result = await dialog.ShowAsync();
+        var viewport = new ScrollViewer
+        {
+            Content = panel,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Padding = new Thickness(0, 0, 12, 0)
+        };
+        // Keep the title and commands in reach. Constrain the scrolling region
+        // even when ContentDialog measures its content with infinite height.
+        void SizeSettings(XamlRoot root, XamlRootChangedEventArgs? _) =>
+            viewport.MaxHeight = Math.Max(96, root.Size.Height - 224);
+        AutomationProperties.SetAutomationId(viewport, "SettingsScroll");
+        var root = XamlRoot;
+        SizeSettings(root, null);
+        root.Changed += SizeSettings;
+        dialog.Content = viewport;
+        ContentDialogResult result;
+        try { result = await dialog.ShowAsync(); }
+        finally { root.Changed -= SizeSettings; }
         Save();
         if (result == ContentDialogResult.Secondary) Host.Quit();
     }

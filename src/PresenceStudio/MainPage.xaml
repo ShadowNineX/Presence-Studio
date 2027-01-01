@@ -5,7 +5,17 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Grid Padding="32,10,32,18" ColumnSpacing="10" x:Name="Toolbar">
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <ComboBox x:Name="Profiles" AutomationProperties.Name="Profile" MinWidth="170" MaxWidth="300" SelectionChanged="SwitchProfile"/>
+            <ComboBox x:Name="Profiles" AutomationProperties.Name="Profile" MinWidth="170" MaxWidth="300" SelectionChanged="SwitchProfile">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid ToolTipService.ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Head}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Tail}"/>
+                        </Grid>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
                 <Button Style="{StaticResource Tool}" ToolTipService.ToolTip="New profile" AutomationProperties.Name="New profile" Click="NewProfile"><FontIcon Glyph="&#xE710;" FontSize="16"/></Button>
                 <Button Style="{StaticResource Tool}" ToolTipService.ToolTip="Profile options" AutomationProperties.Name="Profile options">
@@ -42,6 +52,7 @@
                     <ComboBox x:Name="CompactTabs" AutomationProperties.Name="Edit section" Visibility="Collapsed" SelectedIndex="0" SelectionChanged="CompactChanged" HorizontalAlignment="Stretch">
                         <x:String>Activity</x:String><x:String>Images</x:String><x:String>Buttons</x:String><x:String>Time &amp; party</x:String>
                     </ComboBox>
+                    <TextBlock x:Name="TimingIssue" TextWrapping="Wrap" FontWeight="SemiBold" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
                     <StackPanel x:Name="ActivityPanel" Spacing="16">
                         <StackPanel Spacing="4">
                             <TextBox x:Name="EditApplicationId" Header="Discord Application ID" PlaceholderText="Paste your Application ID" MaxLength="1024" TextChanged="Edited" AutomationProperties.Name="Discord Application ID"/>
@@ -100,7 +111,7 @@
                         </Grid>
                         <Border Background="{ThemeResource SolidBackgroundFillColorQuarternaryBrush}" CornerRadius="12">
                             <StackPanel>
-                                <Image Source="Assets/Dusk.svg" Stretch="Uniform" HorizontalAlignment="Stretch" AutomationProperties.AccessibilityView="Raw" ToolTipService.ToolTip="Studio artwork is only shown here."/>
+                                <Image x:Name="Banner" Source="Assets/Dusk.svg" Stretch="Uniform" HorizontalAlignment="Stretch" AutomationProperties.AccessibilityView="Raw" ToolTipService.ToolTip="Studio artwork is only shown here."/>
                                 <StackPanel Spacing="10" Padding="18,16,18,20">
                                     <TextBlock x:Name="PreviewType" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13"/>
                                     <Grid ColumnSpacing="15">
@@ -132,7 +143,7 @@
                         </Grid>
                         <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
                         <StackPanel Spacing="6">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
+                            <StackPanel x:Name="ShareStatus" Orientation="Horizontal" Spacing="8">
                                 <Grid>
                                     <Ellipse x:Name="StatusDot" Width="9" Height="9" Fill="{ThemeResource TextFillColorSecondaryBrush}"/>
                                     <Ellipse x:Name="LiveDot" Width="9" Height="9" Fill="{ThemeResource AccentFillColorDefaultBrush}" Visibility="Collapsed"/>

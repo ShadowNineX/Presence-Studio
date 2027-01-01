@@ -5,6 +5,11 @@ namespace PresenceStudio.Core;
 
 public enum ClockMode { None, Elapsed, Countdown, Custom }
 
+public sealed class DraftError(string propertyName, string message) : ArgumentException(message)
+{
+    public string Field => propertyName;
+}
+
 public sealed record Presence
 {
     public Guid ProfileId { get; init; } = Guid.NewGuid();
@@ -40,109 +45,113 @@ public sealed record Presence
         State = "In the workshop", Clock = ClockMode.Elapsed
     };
 
+    public bool HasParty() => !string.IsNullOrWhiteSpace(Size) || !string.IsNullOrWhiteSpace(Capacity);
+    public bool PartyConflict() => HasParty() && Type != ActivityType.Playing;
+    public bool TimerConflict() => Type == ActivityType.Competing && Clock != ClockMode.None;
+
     public DiscordActivity Compose(DateTimeOffset now)
     {
         var id = ApplicationId.Trim();
         if (id.Length is < 17 or > 20 || !id.All(char.IsAsciiDigit) || !ulong.TryParse(id, out var value) || value == 0)
-            throw new ArgumentException("Enter the numeric Application ID from the Discord Developer Portal.");
+            throw new DraftError(nameof(ApplicationId), "Enter the numeric Application ID from the Discord Developer Portal.");
         if (!Enum.IsDefined(Clock) || !Enum.IsDefined(Type) || !Enum.IsDefined(Display))
             throw new ArgumentException("Choose a supported activity, display and timer.");
-        var details = Text(Details, "Details");
-        var state = Text(State, "State");
+        var details = Text(Details, "Details", nameof(Details));
+        var state = Text(State, "State", nameof(State));
         if (Display == StatusDisplayType.Details && details == null)
-            throw new ArgumentException("Fill in Details or change the status display to Name.");
+            throw new DraftError(nameof(Details), "Fill in Details or change the status display to Name.");
         if (Display == StatusDisplayType.State && state == null)
-            throw new ArgumentException("Fill in State or change the status display to Name.");
+            throw new DraftError(nameof(State), "Fill in State or change the status display to Name.");
 
         var activity = DiscordActivity.Create()
-            .WithName(Text(Name, "Activity name")).WithType(Type, Display)
-            .WithDetails(details, Link(DetailsUrl, "details", details))
-            .WithState(state, Link(StateUrl, "state", state))
-            .WithLargeImage(Image(Large, LargeText, LargeUrl, "large image"))
-            .WithSmallImage(Image(Small, SmallText, SmallUrl, "small image"));
+            .WithName(Text(Name, "Activity name", nameof(Name))).WithType(Type, Display)
+            .WithDetails(details, Link(DetailsUrl, "details", details, nameof(DetailsUrl)))
+            .WithState(state, Link(StateUrl, "state", state, nameof(StateUrl)))
+            .WithLargeImage(Image(Large, LargeText, LargeUrl, "large image", nameof(Large)))
+            .WithSmallImage(Image(Small, SmallText, SmallUrl, "small image", nameof(Small)));
 
         List<ActivityButton> buttons = [];
-        AddButton(Label1, Link1, "first");
-        AddButton(Label2, Link2, "second");
-        void AddButton(string label, string url, string which)
+        AddButton(Label1, Link1, "first", nameof(Label1), nameof(Link1));
+        AddButton(Label2, Link2, "second", nameof(Label2), nameof(Link2));
+        void AddButton(string label, string url, string which, string labelField, string linkField)
         {
             if (string.IsNullOrWhiteSpace(label) && string.IsNullOrWhiteSpace(url)) return;
-            var title = Text(label, $"The {which} button label", 32);
+            var title = Text(label, $"The {which} button label", labelField, 32);
             if (title == null || string.IsNullOrWhiteSpace(url))
-                throw new ArgumentException($"Enter both a label and a URL for the {which} button.");
-            buttons.Add(new(title, Link(url, $"{which} button", title)!));
+                throw new DraftError(title == null ? labelField : linkField, $"Enter both a label and a URL for the {which} button.");
+            buttons.Add(new(title, Link(url, $"{which} button", title, linkField)!));
         }
         activity = activity.WithButtons([.. buttons]);
 
-        if (!string.IsNullOrWhiteSpace(Size) || !string.IsNullOrWhiteSpace(Capacity))
+        if (HasParty())
         {
-            if (Type != ActivityType.Playing) throw new ArgumentException("Remove the party size or select Playing.");
+            if (PartyConflict()) throw new DraftError(nameof(Size), "Remove the party size or select Playing.");
             if (!int.TryParse(Size, out int size) || !int.TryParse(Capacity, out int max) ||
                 size < 1 || size > max || max > 10000)
-                throw new ArgumentException("Enter a party size from 1 to capacity, with capacity at most 10,000.");
+                throw new DraftError(size < 1 ? nameof(Size) : nameof(Capacity), "Enter a party size from 1 to capacity, with capacity at most 10,000.");
             activity = activity.WithParty(new($"studio-{id}", size, max));
         }
 
-        if (Type == ActivityType.Competing && Clock != ClockMode.None)
-            throw new ArgumentException("Turn off the timer for Competing activities.");
+        if (TimerConflict())
+            throw new DraftError(nameof(Clock), "Turn off the timer for Competing activities.");
         if (Clock == ClockMode.Elapsed) return activity.WithTimestamps(now);
         if (Clock == ClockMode.Countdown)
         {
             if (!int.TryParse(Minutes, out int minutes) || minutes is < 1 or > 10080)
-                throw new ArgumentException("Enter a countdown of 1 to 10,080 whole minutes.");
+                throw new DraftError(nameof(Minutes), "Enter a countdown of 1 to 10,080 whole minutes.");
             return activity.WithTimestamps(now, now.AddMinutes(minutes));
         }
         if (Clock == ClockMode.Custom)
         {
-            var start = ParseTime(Start);
-            var end = ParseTime(End);
+            var start = ParseTime(Start, nameof(Start));
+            var end = ParseTime(End, nameof(End));
             if (start == null && end == null || end <= start)
-                throw new ArgumentException("Enter a start or end time. The end must follow the start.");
+                throw new DraftError(start == null ? nameof(Start) : nameof(End), "Enter a start or end time. The end must follow the start.");
             return activity.WithTimestamps(start, end);
         }
         return activity;
     }
 
-    private static DateTimeOffset? ParseTime(string value)
+    private static DateTimeOffset? ParseTime(string value, string field)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         if (!DateTime.TryParseExact(value.Trim(), "yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.None, out var wallTime))
-            throw new ArgumentException("Use local time in YYYY-MM-DD HH:mm format.");
+            throw new DraftError(field, "Use local time in YYYY-MM-DD HH:mm format.");
         if (TimeZoneInfo.Local.IsInvalidTime(wallTime))
-            throw new ArgumentException("That local time is skipped by daylight saving. Choose a different time.");
+            throw new DraftError(field, "That local time is skipped by daylight saving. Choose a different time.");
         var result = new DateTimeOffset(wallTime);
-        if (result < DateTimeOffset.UnixEpoch) throw new ArgumentException("Choose a time after the start of 1970 UTC.");
+        if (result < DateTimeOffset.UnixEpoch) throw new DraftError(field, "Choose a time after the start of 1970 UTC.");
         return result;
     }
 
-    private static string? Text(string input, string field, int limit = 128)
+    private static string? Text(string input, string field, string control, int limit = 128)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
         string text = input.Trim();
         if (Encoding.UTF8.GetByteCount(text) > limit)
-            throw new ArgumentException($"{field} must fit in {limit} UTF-8 bytes. Shorten it and try again.");
+            throw new DraftError(control, $"{field} must fit in {limit} UTF-8 bytes. Shorten it and try again.");
         return text;
     }
 
-    private static string? Link(string input, string field, string? target)
+    private static string? Link(string input, string field, string? target, string control)
     {
-        var url = Text(input, $"The {field} link", 512);
+        var url = Text(input, $"The {field} link", control, 512);
         if (url == null) return null;
-        if (target == null) throw new ArgumentException($"Add the {field} before linking it.");
+        if (target == null) throw new DraftError(control, $"Add the {field} before linking it.");
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")
             || uri.UserInfo.Length != 0 || uri.Host.Length == 0 || url.Any(char.IsWhiteSpace))
-            throw new ArgumentException($"Use a full HTTP or HTTPS URL for the {field}, without spaces or credentials.");
+            throw new DraftError(control, $"Use a full HTTP or HTTPS URL for the {field}, without spaces or credentials.");
         return url;
     }
 
-    private static ActivityAsset? Image(string input, string hover, string link, string field)
+    private static ActivityAsset? Image(string input, string hover, string link, string field, string control)
     {
-        var key = Text(input, $"The {field} key", 256);
+        var key = Text(input, $"The {field} key", control, 256);
         if (key == null && (!string.IsNullOrWhiteSpace(hover) || !string.IsNullOrWhiteSpace(link)))
-            throw new ArgumentException($"Enter a key or image URL for the {field} first.");
+            throw new DraftError(control, $"Enter a key or image URL for the {field} first.");
         if (key == null) return null;
-        if (key.IndexOfAny([':', '/', '\\']) >= 0) Link(key, field, key);
-        return new(key, Text(hover, $"The {field} hover text"), Link(link, field, key));
+        if (key.IndexOfAny([':', '/', '\\']) >= 0) Link(key, field, key, control);
+        return new(key, Text(hover, $"The {field} hover text", control + "Text"), Link(link, field, key, control + "Url"));
     }
 }
