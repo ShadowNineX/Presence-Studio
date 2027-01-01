@@ -1,29 +1,27 @@
 # made by 100x verify mutate
-# command: dotnet publish src/PresenceStudio -c Release -o artifacts/smoke && pwsh -NoProfile -File tests/Smoke.ps1 -App artifacts/smoke/PresenceStudio.exe
+# command: dotnet publish src/PresenceStudio -c Release -p:StudioPortableRelease=true -o artifacts/smoke && pwsh -NoProfile -File tests/Smoke.ps1 -App artifacts/smoke/PresenceStudio.exe
 # defect: src/PresenceStudio/MainPage.xaml.cs:130 edit: Drop restored details on relaunch
 # exit: 1
-# digest: 2390232162e9489e
+# digest: d091e89faabbd97c
 FAIL  native. a planted defect made the check fail at src/PresenceStudio/MainPage.xaml.cs:130: edit: Drop restored details on relaunch (exit 1)
 Determining projects to restore...
   All projects are up-to-date for restore.
   PresenceStudio.Core -> <project>\src\PresenceStudio.Core\bin\Release\net11.0\PresenceStudio.Core.dll
   PresenceStudio -> <project>\src\PresenceStudio\bin\Release\net11.0-windows10.0.26100.0\win-x64\PresenceStudio.dll
   PresenceStudio -> <project>\artifacts\smoke\
-Set value on txt-editdetails-b049
-Invoked btn-settings-b02c via InvokePattern
-Invoked btn-uisounds-b06c via TogglePattern
-Invoked btn-startintray-b074 via TogglePattern
-Invoked btn-minimizetotray-b077 via TogglePattern
-Invoked btn-closebutton-b086 via InvokePattern
-Auto-selected HWND 31592282 (largest) from 2 windows for '63504' — pass -w 
-31592282 to target this window explicitly.
-Invoked btn-minimize-f211 via InvokePattern
-Invoked btn-settings-b02c via InvokePattern
-Invoked btn-secondarybutton-b0a9 via InvokePattern
-Invoked btn-settings-e560 via InvokePattern
-Invoked btn-secondarybutton-e5b7 via InvokePattern
-Exception: <project>\tests\Smoke.ps1:74
+Set value on txt-editdetails-c0b0
+Invoked btn-settings-c092 via InvokePattern
+Invoked btn-uisounds-c0d2 via TogglePattern
+Invoked btn-startintray-c0da via TogglePattern
+Invoked btn-minimizetotray-c0dd via TogglePattern
+Invoked btn-closebutton-c0f4 via InvokePattern
+Invoked btn-minimize-eda9 via InvokePattern
+Invoked btn-settings-c092 via InvokePattern
+Invoked btn-secondarybutton-c11c via InvokePattern
+Invoked btn-settings-14b6 via InvokePattern
+Invoked btn-secondarybutton-1515 via InvokePattern
+Exception: <project>\tests\Smoke.ps1:77
 Line |
-  74 |      if (!$restored) { throw 'Draft did not survive restart.' }
+  77 |      if (!$restored) { throw 'Draft did not survive restart.' }
      |                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
      | Draft did not survive restart.

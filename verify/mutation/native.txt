@@ -1,4 +1,4 @@
-$ dotnet publish src/PresenceStudio -c Release -o artifacts/smoke && pwsh -NoProfile -File tests/Smoke.ps1 -App artifacts/smoke/PresenceStudio.exe
+$ dotnet publish src/PresenceStudio -c Release -p:StudioPortableRelease=true -o artifacts/smoke && pwsh -NoProfile -File tests/Smoke.ps1 -App artifacts/smoke/PresenceStudio.exe
 mutate native
 files src/PresenceStudio/MainPage.xaml.cs
 planted 1 edits from the list you wrote.
