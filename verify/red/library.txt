@@ -1,0 +1,15 @@
+# made by 100x verify mutate
+# command: dotnet run --project tests/Studio.Checks -c Release
+# defect: src/PresenceStudio.Core/Library.cs:45 edit: Seed library defect
+# exit: 3762504530
+# digest: c1ae8799299a81e4
+FAIL  library. a planted defect made the check fail at src/PresenceStudio.Core/Library.cs:45: edit: Seed library defect (exit 3762504530)
+PASS mapping and boundaries (20)
+PASS 28 invalid drafts and offline retry
+Unhandled exception. System.Exception: FAILED: last profile yields empty draft
+   at Checks.Require(Boolean condition, String rule) in <project>\tests\Studio.Checks\Checks.cs:line 11
+   at Checks.TestStorage() in <project>\tests\Studio.Checks\Checks.cs:line 153
+   at Checks.Run(String supplied) in <project>\tests\Studio.Checks\Checks.cs:line 78
+   at Checks.Run(String supplied) in <project>\tests\Studio.Checks\Checks.cs:line 119
+   at Program.<Main>$(String[] args) in <project>\tests\Studio.Checks\Program.cs:line 25
+   at Program.<Main>(String[] args)

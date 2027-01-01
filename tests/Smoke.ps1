@@ -1,0 +1,74 @@
+# Run in a signed-in Windows desktop session with the WinApp CLI.
+param([string]$App = "$PSScriptRoot\..\dist\PresenceStudio\PresenceStudio.exe")
+$ErrorActionPreference = 'Stop'
+$exe = (Resolve-Path -LiteralPath $App).Path
+if (Get-Process PresenceStudio -ErrorAction SilentlyContinue) { throw 'Quit Presence Studio before running this check.' }
+$null = Get-Command winapp
+$oldData = $env:PRESENCE_STUDIO_DATA
+$oldSound = $env:PRESENCE_STUDIO_SILENT
+$directory = Join-Path $PSScriptRoot "..\artifacts\ui-checks\$([guid]::NewGuid().ToString('N'))"
+
+function Wait-StudioState([scriptblock]$condition, [string]$description) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $instance.Refresh()
+        if (& $condition) { return }
+        if ($instance.HasExited) { throw "Presence Studio exited before $description" }
+        Start-Sleep -Milliseconds 150
+    } while ($clock.Elapsed.TotalSeconds -lt 12)
+    throw "Timeout waiting for $description"
+}
+function Invoke-StudioAction([string]$control) {
+    winapp ui invoke $control -a $instance.Id
+    if ($LASTEXITCODE) { throw "Cannot use $control." }
+    Start-Sleep -Milliseconds 400
+}
+function Close-StudioWindow {
+    Invoke-StudioAction 'Settings'
+    Invoke-StudioAction 'Quit app'
+    if (!$instance.WaitForExit(8000)) { throw 'Quit did not exit.' }
+}
+function Restore-StudioWindow {
+    $second = Start-Process -FilePath $exe -PassThru
+    if (!$second.WaitForExit(8000)) { throw 'Second instance did not exit.' }
+    Wait-StudioState { $instance.MainWindowHandle -ne 0 } 'the original window to reappear'
+}
+
+try {
+    $env:PRESENCE_STUDIO_DATA = [IO.Path]::GetFullPath($directory)
+    $env:PRESENCE_STUDIO_SILENT = '1'
+    $instance = Start-Process -FilePath $exe -PassThru
+    Wait-StudioState { $instance.MainWindowHandle -ne 0 } 'first launch'
+    Start-Sleep -Milliseconds 750
+    winapp ui set-value EditDetails 'Local smoke check' -a $instance.Id
+    if ($LASTEXITCODE) { throw 'Could not edit the draft.' }
+    Invoke-StudioAction 'Settings'
+    Invoke-StudioAction 'UI sounds'
+    Invoke-StudioAction 'Start in tray'
+    Invoke-StudioAction 'Minimize to tray'
+    Invoke-StudioAction 'Done'
+    $data = Get-Content -LiteralPath (Join-Path $directory 'profiles.json') -Raw | ConvertFrom-Json
+    if (!$data.StartInTray -or !$data.MinimizeToTray -or $data.Sounds) { throw 'Settings did not persist.' }
+    Invoke-StudioAction 'Minimize'
+    Wait-StudioState { $instance.MainWindowHandle -eq 0 } 'minimize to tray'
+    Restore-StudioWindow
+    if (!$instance.CloseMainWindow()) { throw 'Could not close the editor.' }
+    Wait-StudioState { $instance.MainWindowHandle -eq 0 } 'close to tray'
+    Restore-StudioWindow
+    Close-StudioWindow
+
+    $instance = Start-Process -FilePath $exe -PassThru
+    Start-Sleep -Seconds 2
+    $instance.Refresh()
+    if ($instance.HasExited -or $instance.MainWindowHandle -ne 0) { throw 'Expected a running hidden instance.' }
+    Restore-StudioWindow
+    $result = winapp ui get-value EditDetails -a $instance.Id
+    if ($LASTEXITCODE -or $result -notmatch 'Local smoke check') { throw 'Draft did not survive restart.' }
+    Close-StudioWindow
+    Remove-Item -LiteralPath (Join-Path $directory 'profiles.json')
+    [IO.Directory]::Delete([IO.Path]::GetFullPath($directory))
+    Write-Output 'PASS published launch, mute setting, minimize, close, single instance, hidden start, restore, persistence and quit'
+} finally {
+    $env:PRESENCE_STUDIO_DATA = $oldData
+    $env:PRESENCE_STUDIO_SILENT = $oldSound
+}

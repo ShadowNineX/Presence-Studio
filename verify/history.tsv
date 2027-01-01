@@ -1,0 +1,37 @@
+ts	id	event	commit	hash	note	result
+2027-01-01T11:00:09Z	library	add	c05d633	93ef462736ef8882	Loading or deleting keeps a usable selected draft and saves the previous file on parse failure.	unchecked
+2027-01-01T11:00:09Z	publish	add	c05d633	56cdd1afeb9df609	Only acknowledgement replaces the published snapshot. An offline retry never promotes an edit.	unchecked
+2027-01-01T11:00:09Z	guard	add	c05d633	f597dd47e798fa0e	A bad capacity is refused before IPC opens.	unchecked
+2027-01-01T11:00:09Z	payload	add	c05d633	f597dd47e798fa0e	A composed activity preserves the name, details, links, status display and time bounds.	unchecked
+2027-01-01T11:00:09Z	privacy	add	c05d633	93ef462736ef8882	Clearing removes the resume snapshot and later edits remain private.	unchecked
+2027-01-01T11:00:10Z	wait	add	c05d633	56cdd1afeb9df609	With cancellation a pending launch finishes without a live activity.	unchecked
+2027-01-01T11:00:10Z	system	add	c05d633	997a4571a5ea202c	On the private IPC channel the validated draft is sent, rejected edits stay private and stop clears it.	unchecked
+2027-01-01T11:00:17Z	library	run	c05d633	93ef462736ef8882	exit 1, 0 s	broken
+2027-01-01T11:00:17Z	publish	run	c05d633	56cdd1afeb9df609	exit 1, 0 s	broken
+2027-01-01T11:00:17Z	guard	run	c05d633	f597dd47e798fa0e	exit 1, 0 s	broken
+2027-01-01T11:00:17Z	payload	run	c05d633	f597dd47e798fa0e	exit 1, 0 s	broken
+2027-01-01T11:00:17Z	privacy	run	c05d633	93ef462736ef8882	exit 1, 0 s	broken
+2027-01-01T11:00:17Z	wait	run	c05d633	56cdd1afeb9df609	exit 1, 0 s	broken
+2027-01-01T11:00:17Z	system	run	c05d633	997a4571a5ea202c	exit 1, 0 s	broken
+2027-01-01T11:00:40Z	library	run	c05d633	93ef462736ef8882	exit 0, 3.4 s	holds
+2027-01-01T11:00:47Z	library	run	c05d633	93ef462736ef8882	exit 0, 3.1 s	holds
+2027-01-01T11:00:50Z	publish	run	c05d633	56cdd1afeb9df609	exit 0, 3 s	holds
+2027-01-01T11:00:53Z	guard	run	c05d633	f597dd47e798fa0e	exit 0, 3 s	holds
+2027-01-01T11:00:56Z	payload	run	c05d633	f597dd47e798fa0e	exit 0, 3 s	holds
+2027-01-01T11:00:59Z	privacy	run	c05d633	93ef462736ef8882	exit 0, 3.1 s	holds
+2027-01-01T11:01:02Z	wait	run	c05d633	56cdd1afeb9df609	exit 0, 3 s	holds
+2027-01-01T11:01:05Z	system	run	c05d633	997a4571a5ea202c	exit 0, 3 s	holds
+2027-01-01T11:01:13Z	library	mutate	c05d633	93ef462736ef8882	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/library.txt	killed 1 of 1
+2027-01-01T11:01:21Z	publish	mutate	c05d633	56cdd1afeb9df609	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/publish.txt	killed 1 of 1
+2027-01-01T11:01:27Z	guard	mutate	c05d633	f597dd47e798fa0e	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/guard.txt	killed 1 of 1
+2027-01-01T11:01:33Z	payload	mutate	c05d633	f597dd47e798fa0e	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/payload.txt	killed 1 of 1
+2027-01-01T11:01:39Z	privacy	mutate	c05d633	93ef462736ef8882	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/privacy.txt	killed 1 of 1
+2027-01-01T11:01:44Z	wait	mutate	c05d633	56cdd1afeb9df609	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/wait.txt	killed 1 of 1
+2027-01-01T11:01:51Z	system	mutate	c05d633	997a4571a5ea202c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/system.txt	killed 1 of 1
+2027-01-01T11:02:31Z	library	run	c05d633	93ef462736ef8882	exit 0, 3.7 s	holds
+2027-01-01T11:02:35Z	publish	run	c05d633	56cdd1afeb9df609	exit 0, 3 s	holds
+2027-01-01T11:02:38Z	guard	run	c05d633	f597dd47e798fa0e	exit 0, 3 s	holds
+2027-01-01T11:02:41Z	payload	run	c05d633	f597dd47e798fa0e	exit 0, 3 s	holds
+2027-01-01T11:02:44Z	privacy	run	c05d633	93ef462736ef8882	exit 0, 3 s	holds
+2027-01-01T11:02:47Z	wait	run	c05d633	56cdd1afeb9df609	exit 0, 3 s	holds
+2027-01-01T11:02:50Z	system	run	c05d633	997a4571a5ea202c	exit 0, 3 s	holds

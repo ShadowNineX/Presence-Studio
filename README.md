@@ -58,4 +58,6 @@ dotnet publish src/PresenceStudio -c Release -r win-x64 --self-contained true -o
 
 The check runner uses temporary files and a private named pipe. It exercises profile recovery, validation and the real library's IPC protocol without touching Discord. For a separate, explicitly authorized live test only, set the process environment variable `STUDIO_TEST_ID` and run the test project with `-- --live`. This briefly publishes a test activity, updates it and clears it. Never commit your ID.
 
-For native UI tests, exit any running copy first. Set `PRESENCE_STUDIO_DATA` to an isolated absolute directory and `PRESENCE_STUDIO_SILENT` to `1` in the test process. Leave Start with Windows alone because it changes the Windows user's Run entry. Use `winapp ui inspect -a PresenceStudio --interactive` for controls and `winapp ui screenshot -a PresenceStudio -o editor.png` for a native capture.
+For a native smoke test, quit the app after publishing and run `pwsh -File tests/Smoke.ps1` with WinApp CLI installed. It exercises the published window, tray behavior and persistence using isolated data and silent mode. If an assertion fails, quit the test instance before trying again.
+
+For manual UI tests, exit any running copy first. Set `PRESENCE_STUDIO_DATA` to an isolated absolute directory and `PRESENCE_STUDIO_SILENT` to `1` in the test process. Leave Start with Windows alone because it changes the Windows user's Run entry. Use `winapp ui inspect -a PresenceStudio --interactive` for controls and `winapp ui screenshot -a PresenceStudio -o editor.png` for a native capture.
