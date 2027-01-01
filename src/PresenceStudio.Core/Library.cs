@@ -79,7 +79,7 @@ public sealed class LibraryStore(string path)
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return new(); }
         catch (Exception ex) when (ex is JsonException or InvalidDataException)
         {
-            var backup = path + $".unreadable-{DateTime.UtcNow:yyyyMMdd-HHmmssfff}";
+            var backup = path + $".unreadable-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
             File.Move(path, backup);
             warning = $"Couldn’t load your library. The original is safe in {backup}.";
             return new();

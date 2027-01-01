@@ -231,6 +231,7 @@ public sealed partial class MainPage : Page
         bool connected = session.Live;
         DraftState.Text = same && connected ? "On Discord" : "Draft";
         Status.Text = busy ? "Working…" : connected ? "Presence active" : live != null ? "Reconnecting…" : "Not sharing";
+        CompactStatus.Text = live == null ? Status.Text : $"{Status.Text}  ·  {live.Profile}";
         StatusDot.Fill = (Brush)Application.Current.Resources[connected ? "Signal" : "Muted"];
         Guidance.Text = live != null
             ? !connected ? "Open Discord desktop to reconnect, or clear to stop trying."
