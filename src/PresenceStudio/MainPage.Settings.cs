@@ -98,7 +98,7 @@ public sealed partial class MainPage
         Toggle("Resume last presence", Data.AutoApply, on =>
         {
             Data.AutoApply = on;
-            Data.Remember(session.Published);
+            Data.Remember(clearing ? null : session.Published);
             if (!on) restoring?.Cancel();
         }, "Restore the last shared activity on launch. Clear it to stop resuming.");
         panel.Children.Add(new TextBlock

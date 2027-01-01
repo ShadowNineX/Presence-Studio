@@ -64,7 +64,7 @@ public sealed partial class MainPage
 
     private async void DeleteProfile(object sender, RoutedEventArgs e)
     {
-        if (session.Published?.Profile == Data.Current.Profile || Data.Resume?.Profile == Data.Current.Profile)
+        if (!Data.CanRemove(session))
         {
             Warn("Clear this presence before deleting its profile.");
             return;

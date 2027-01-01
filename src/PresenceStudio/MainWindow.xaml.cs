@@ -97,7 +97,9 @@ public sealed partial class MainWindow : Window
             var dialog = new ContentDialog
             {
                 XamlRoot = Shell.XamlRoot, RequestedTheme = (ElementTheme)Editor.Data.Theme, Title = "Quit without saving?",
-                Content = "Your latest edits will be lost. You can stay and export the profile first.",
+                Content = Editor.ResumeAtRisk
+                    ? "The previous activity is still saved and may be shared on the next launch. Stay and retry saving to prevent that."
+                    : "Your latest edits will be lost. You can stay and export the profile first.",
                 PrimaryButtonText = "Discard and quit", CloseButtonText = "Stay"
             };
             try { if (await dialog.ShowAsync() != ContentDialogResult.Primary) return; }

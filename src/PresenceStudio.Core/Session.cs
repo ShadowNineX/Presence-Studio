@@ -9,8 +9,14 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
     private DiscordPresenceClient? client;
     private bool disposed;
     public Presence? Published { get; private set; }
+    public Presence? Pending { get; private set; }
     public DateTimeOffset? Started { get; private set; }
     public bool Live => Published != null && client?.IsConnected == true;
+
+    public DateTimeOffset? TimerOrigin(Presence draft) =>
+        Published is { } last && last.ProfileId == draft.ProfileId &&
+        last.ApplicationId.Trim() == draft.ApplicationId.Trim() && last.Clock == draft.Clock &&
+        (draft.Clock != ClockMode.Countdown || last.Minutes == draft.Minutes) ? Started : null;
 
     public async Task ApplyAsync(Presence draft, CancellationToken token = default, bool waitForDiscord = false)
     {
@@ -19,11 +25,20 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             var id = draft.ApplicationId.Trim();
-            var now = DateTimeOffset.UtcNow;
-            bool keepTime = Published is { } last && last.Profile == draft.Profile &&
-                last.ApplicationId.Trim() == id && last.Clock == draft.Clock && last.Minutes == draft.Minutes;
-            var start = keepTime ? Started ?? now : now;
-            var activity = draft.Compose(start);
+            var origin = TimerOrigin(draft);
+            var activity = draft.Compose(origin ?? DateTimeOffset.UtcNow);
+            Pending = draft;
+            async Task Send(DiscordPresenceClient target)
+            {
+                // Validate before IPC, but only start a relative timer after READY.
+                if (origin == null)
+                {
+                    origin = DateTimeOffset.UtcNow;
+                    if (draft.Clock is ClockMode.Elapsed or ClockMode.Countdown)
+                        activity = draft.Compose(origin.Value);
+                }
+                await target.SetPresenceAsync(activity, token);
+            }
             if (client != null && client.ApplicationId != id) await CloseAsync();
             if (client == null)
             {
@@ -37,7 +52,7 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
                         await candidate.WaitForConnectionAsync(timeout.Token);
                     }
                     else await candidate.ConnectAsync(token);
-                    await candidate.SetPresenceAsync(activity, token);
+                    await Send(candidate);
                     client = candidate;
                 }
                 catch
@@ -49,12 +64,12 @@ public sealed class Session(DiscordIpcOptions? options = null) : IAsyncDisposabl
             else
             {
                 if (!client.IsConnected) await client.ConnectAsync(token);
-                await client.SetPresenceAsync(activity, token);
+                await Send(client);
             }
-            Started = start;
+            Started = origin;
             Published = draft;
         }
-        finally { gate.Release(); }
+        finally { Pending = null; gate.Release(); }
     }
 
     public async Task StopAsync()

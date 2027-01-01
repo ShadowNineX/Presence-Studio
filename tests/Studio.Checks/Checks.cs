@@ -46,6 +46,10 @@ internal static class Checks
         }
         var range = (draft with { Clock = ClockMode.Custom, Start = "2026-03-01 09:00", End = "2026-03-01 11:00" }).Compose(now);
         Require(range.End - range.Start == TimeSpan.FromHours(2), "custom date interval");
+        var skipped = new DateTime(2027, 3, 28, 2, 30, 0);
+        if (TimeZoneInfo.Local.IsInvalidTime(skipped))
+            await Refuses<ArgumentException>(() => Task.FromResult(
+                (draft with { Clock = ClockMode.Custom, Start = "2027-03-28 02:30" }).Compose(now)), "skipped local time");
         Require((draft with { Name = new string('é', 64) }).Compose(now).Name!.Length == 64, "UTF-8 boundary");
         Require((draft with { Size = "1", Capacity = "1" }).Compose(now).Party?.Size == 1, "full party valid");
         Require((draft with { Size = "1", Capacity = "10000" }).Compose(now).Party?.Capacity == 10000, "maximum capacity");
@@ -76,6 +80,7 @@ internal static class Checks
         Console.WriteLine("PASS 28 invalid drafts and offline retry");
 
         await TestStorage();
+        await TestPendingClear(draft);
         await using var peer = new DiscordPeer();
         await using var session = new Session(peer.Options);
         var publish = session.ApplyAsync(draft);
@@ -119,6 +124,40 @@ internal static class Checks
         Console.WriteLine($"PASS {count} checks. Sampled with local files and a private IPC endpoint.");
     }
 
+    private static async Task TestPendingClear(Presence draft)
+    {
+        await using var peer = new DiscordPeer();
+        await using var session = new Session(peer.Options);
+        var original = draft with { Clock = ClockMode.Countdown, Minutes = "1" };
+        var library = new Library { Current = original, AutoApply = true };
+        var apply = session.ApplyAsync(original);
+        Require(!library.CanRemove(session), "protect pending publication");
+        await Task.Delay(100);
+        var ready = DateTimeOffset.UtcNow;
+        await peer.Ready(draft.ApplicationId);
+        var payload = await peer.Activity();
+        await apply;
+        Require(session.Started >= ready && payload.GetProperty("timestamps").GetProperty("end").GetInt64()
+            >= ready.AddMinutes(1).ToUnixTimeSeconds(), "countdown starts after READY");
+        var start = session.Started;
+        library.Remember(session.Published);
+        library.Current = original with { Profile = "Renamed", Details = "Private edit" };
+        Require(!library.CanRemove(session) && library.Resume?.Details == original.Details &&
+            session.TimerOrigin(library.Current) == start, "renaming keeps identity and timer without publishing");
+        var changes = session.ApplyAsync(library.Current);
+        library.Remember(null);
+        var clear = session.StopAsync();
+        Require(!clear.IsCompleted, "clear waits on pending update");
+        var update = await peer.Activity();
+        await changes;
+        Require(payload.GetProperty("timestamps").GetRawText() == update.GetProperty("timestamps").GetRawText(),
+            "rename preserves published clock");
+        Require((await peer.Activity()).ValueKind is JsonValueKind.Null or JsonValueKind.Undefined, "queued clear is last");
+        await clear;
+        Require(library.CanRemove(session) && !session.Live && session.Published == null && library.Resume == null,
+            "clear after pending update leaves no activity or resume intent");
+    }
+
     private static async Task TestStorage()
     {
         var dir = Directory.CreateDirectory(Path.Combine("artifacts", "checks", Guid.NewGuid().ToString("N")));
@@ -127,6 +166,10 @@ internal static class Checks
             string path = Path.Combine(dir.FullName, "library.json"), export = Path.Combine(dir.FullName, "export.json");
             var store = new LibraryStore(path);
             var data = store.Load(out var warning);
+            var unicode = new Library { Current = new() { Profile = new string('a', 39) + "😀" } };
+            unicode.Add(unicode.Current);
+            Require(unicode.Current.Profile.IsNormalized() && unicode.Current.Profile == new string('a', 39) + " (2)",
+                "duplicate name ends on a text element boundary");
             Require(warning == null && data.Selected == 0 && data.Profiles.Count == 1 && data.Theme == 0, "first run follows Windows");
             data.Add(data.Current);
             Require(data.Selected == 1 && data.Current.Profile == "After hours (2)", "unique duplicate selected");
@@ -146,6 +189,17 @@ internal static class Checks
             Require(roundTrip.Resume?.Details == "Persistent draft", "resume excludes private edits");
             roundTrip.Remember(null);
             Require(roundTrip.Resume == null, "clear removes resume data");
+            if (OperatingSystem.IsWindows())
+            {
+                using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+                {
+                    try { store.Save(roundTrip); throw new Exception("Saved over a locked file."); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { count++; }
+                }
+                Require(store.ResumeAtRisk(roundTrip), "failed clear still warns of possible automatic sharing");
+                store.Save(roundTrip);
+                Require(!store.ResumeAtRisk(roundTrip) && store.Load(out _).Resume == null, "retry removes saved activity");
+            }
             LibraryStore.Export(export, data.Current);
             Require(LibraryStore.Import(export) == data.Current, "profile export round trip");
             data.Remove();

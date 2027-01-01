@@ -7,6 +7,7 @@ public enum ClockMode { None, Elapsed, Countdown, Custom }
 
 public sealed record Presence
 {
+    public Guid ProfileId { get; init; } = Guid.NewGuid();
     public string Profile { get; init; } = "My presence";
     public string ApplicationId { get; init; } = "";
     public string Name { get; init; } = "";
@@ -105,10 +106,14 @@ public sealed record Presence
     private static DateTimeOffset? ParseTime(string value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
-        if (!DateTimeOffset.TryParseExact(value.Trim(), "yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.AssumeLocal, out var time) || time < DateTimeOffset.UnixEpoch)
-            throw new ArgumentException("Use local time in YYYY-MM-DD HH:mm format, from 1970 onward.");
-        return time;
+        if (!DateTime.TryParseExact(value.Trim(), "yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var wallTime))
+            throw new ArgumentException("Use local time in YYYY-MM-DD HH:mm format.");
+        if (TimeZoneInfo.Local.IsInvalidTime(wallTime))
+            throw new ArgumentException("That local time is skipped by daylight saving. Choose a different time.");
+        var result = new DateTimeOffset(wallTime);
+        if (result < DateTimeOffset.UnixEpoch) throw new ArgumentException("Choose a time after the start of 1970 UTC.");
+        return result;
     }
 
     private static string? Text(string input, string field, int limit = 128)

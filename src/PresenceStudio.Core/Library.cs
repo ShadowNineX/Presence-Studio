@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Globalization;
 
 namespace PresenceStudio.Core;
 
@@ -33,11 +34,16 @@ public sealed class Library
         var title = draft.Profile.Trim();
         if (title.Length == 0) title = "New profile";
         string name = title;
+        int cut = title.Length <= 40 ? title.Length : StringInfo.ParseCombiningCharacters(title).Last(i => i <= 40);
+        string prefix = cut == 0 ? "Profile" : title[..cut].TrimEnd();
         for (int i = 2; Profiles.Any(p => string.Equals(p.Profile, name, StringComparison.OrdinalIgnoreCase)); i++)
-            name = $"{title[..Math.Min(40, title.Length)]} ({i})";
-        Profiles.Add(draft with { Profile = name });
+            name = $"{prefix} ({i})";
+        Profiles.Add(draft with { ProfileId = Guid.NewGuid(), Profile = name });
         Selected = Profiles.Count - 1;
     }
+
+    public bool CanRemove(Session session) => Current.ProfileId != session.Pending?.ProfileId &&
+        Current.ProfileId != session.Published?.ProfileId && Current.ProfileId != Resume?.ProfileId;
 
     public void Remove()
     {
@@ -49,6 +55,8 @@ public sealed class Library
 
 public sealed class LibraryStore(string path)
 {
+    private Presence? savedResume;
+    public bool ResumeAtRisk(Library data) => savedResume != null && (!data.AutoApply || savedResume != data.Resume);
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
@@ -76,8 +84,17 @@ public sealed class LibraryStore(string path)
         {
             var data = Read<Library>(path);
             if (data.Profiles.Count is < 1 or > Library.Limit || data.Profiles.Any(p => !Valid(p))
+                || data.Profiles.Select(p => p.ProfileId).Distinct().Count() != data.Profiles.Count
                 || data.Resume != null && !Valid(data.Resume) || data.Selected < 0 || data.Selected >= data.Profiles.Count || data.Theme is < 0 or > 2)
                 throw new InvalidDataException("Invalid library structure.");
+            if (!data.AutoApply) data.Resume = null;
+            if (data.Resume is { } last && !data.Profiles.Any(p => p.ProfileId == last.ProfileId))
+            {
+                // Older profiles only had a local name. Never restore an orphaned snapshot.
+                var match = data.Profiles.FirstOrDefault(p => p.Profile == last.Profile);
+                data.Resume = match == null ? null : last with { ProfileId = match.ProfileId };
+            }
+            savedResume = data.Resume;
             return data;
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return new(); }
@@ -95,6 +112,7 @@ public sealed class LibraryStore(string path)
         if (data.Profiles.Any(p => !Valid(p))) throw new InvalidDataException("Shorten the profile fields before saving.");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         Write(path, data);
+        savedResume = data.AutoApply ? data.Resume : null;
     }
 
     private static void Write<T>(string target, T item)

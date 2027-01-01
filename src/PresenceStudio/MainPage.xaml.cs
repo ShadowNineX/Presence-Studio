@@ -15,14 +15,14 @@ public sealed partial class MainPage : Page
     private readonly DispatcherTimer saveTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private readonly DispatcherTimer pulse = new() { Interval = TimeSpan.FromSeconds(1) };
     private static readonly ActivityType[] Types = Enum.GetValues<ActivityType>();
-    private bool loading = true, busy, dirty, readOnly, quitting;
+    private bool loading = true, busy, clearing, dirty, readOnly, quitting;
     private string? validationError;
-    private DateTimeOffset opened = DateTimeOffset.UtcNow;
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? restoring;
     private readonly UIElement[] panels;
-    internal bool Active => session.Published != null || restoring != null || Data.Resume != null;
+    internal bool Active => session.Published != null || busy || Data.Resume != null;
     internal bool NeedsAttention => Notice.IsOpen || dirty;
+    internal bool ResumeAtRisk => store.ResumeAtRisk(Data);
 
     public MainPage()
     {
@@ -124,7 +124,6 @@ public sealed partial class MainPage : Page
         Display.SelectedIndex = (int)p.Display;
         Clock.SelectedIndex = (int)p.Clock;
         Links.IsExpanded = p.DetailsUrl != "" || p.StateUrl != "";
-        opened = DateTimeOffset.UtcNow;
         loading = false;
         Saved.Text = readOnly ? "Read only" : dirty ? "Saving…" : "Saved locally";
         RefreshPreview();
@@ -188,18 +187,31 @@ public sealed partial class MainPage : Page
             store.Save(Data);
             dirty = false;
             Saved.Text = "Saved locally";
+            if (Notice.ActionButton != null)
+            {
+                Notice.ActionButton = null;
+                Notice.IsOpen = false;
+            }
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             Saved.Text = "Not saved";
-            Warn($"Couldn’t save. Export this draft or fix the folder and edit again. {ex.Message}");
+            Warn(ResumeAtRisk
+                ? "The previous activity is still saved and may be shared on the next launch. Fix folder access and retry saving."
+                : $"Couldn’t save. Export this draft or fix the folder and retry. {ex.Message}");
+            var retry = new Button { Content = "Retry save" };
+            retry.Click += (_, _) => Save();
+            Notice.ActionButton = retry;
+            if (ResumeAtRisk) Host.Restore();
             return false;
         }
     }
 
     internal void Warn(string message)
     {
+        if (Notice.ActionButton != null && ResumeAtRisk) { Notice.IsOpen = true; return; }
+        Notice.ActionButton = null;
         Notice.Message = message;
         Notice.IsOpen = true;
     }
@@ -253,27 +265,28 @@ public sealed partial class MainPage : Page
     {
         var p = Data.Current;
         var live = session.Published;
-        bool same = live == p;
+        bool same = live != null && (live with { Profile = p.Profile }) == p;
+        var activeName = Data.Profiles.FirstOrDefault(x => x.ProfileId == live?.ProfileId)?.Profile ?? live?.Profile;
         bool connected = session.Live;
         DraftState.Text = same && connected ? "On Discord" : "Draft";
-        Status.Text = restoring != null ? "Waiting for Discord…" : busy ? "Working…" :
+        Status.Text = clearing ? "Clearing…" : restoring != null ? "Waiting for Discord…" : busy ? "Working…" :
             connected ? "Presence active" : live != null ? "Reconnecting…" : "Not sharing";
-        CompactStatus.Text = live == null ? Status.Text : $"{Status.Text}  ·  {live.Profile}";
-        LiveDot.Visibility = Visible(!busy && connected);
-        StatusDot.Visibility = Visible(!busy && !connected);
-        Working.Visibility = Visible(busy);
-        Working.IsActive = busy;
+        CompactStatus.Text = live == null ? Status.Text : $"{Status.Text}  ·  {activeName}";
+        LiveDot.Visibility = Visible(!busy && !clearing && connected);
+        StatusDot.Visibility = Visible(!busy && !clearing && !connected);
+        Working.Visibility = Visible(busy || clearing);
+        Working.IsActive = busy || clearing;
         Guidance.Text = live != null
             ? !connected ? "Open Discord desktop to reconnect, or clear to stop trying."
-              : same ? $"Sharing “{p.Profile}” on Discord." : $"“{live.Profile}” is active. Your changes are local until you apply them."
+              : same ? $"Sharing “{p.Profile}” on Discord." : $"“{activeName}” is active. Your changes are local until you apply them."
             : string.IsNullOrWhiteSpace(p.ApplicationId) ? "Create or select an app in the Developer Portal. Copy its Application ID here, then open Discord desktop."
             : "Open Discord desktop and enable activity sharing to show this on your profile.";
-        Apply.IsEnabled = CompactApply.IsEnabled = !busy;
+        Apply.IsEnabled = CompactApply.IsEnabled = !busy && !clearing;
         CompactApply.Content = ApplyLabel.Text = live == null ? "Set presence" : "Update presence";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Apply, ApplyLabel.Text);
         Clear.Visibility = CompactClear.Visibility = Visible(Active);
-        Clear.IsEnabled = CompactClear.IsEnabled = !busy || restoring != null;
-        var elapsed = DateTimeOffset.UtcNow - (same ? session.Started ?? opened : opened);
+        Clear.IsEnabled = CompactClear.IsEnabled = !clearing;
+        var elapsed = session.TimerOrigin(p) is { } origin ? DateTimeOffset.UtcNow - origin : TimeSpan.Zero;
         string timer = p.Clock switch
         {
             ClockMode.Elapsed => Format(elapsed) + " elapsed",
@@ -290,24 +303,41 @@ public sealed partial class MainPage : Page
     private async void OnApply(object sender, RoutedEventArgs e) => await ApplyAsync();
     private async void OnClear(object sender, RoutedEventArgs e) => await StopAsync();
 
-    internal Task ApplyAsync(Presence? resume = null) => PerformAsync(false, resume);
-    internal Task StopAsync()
+    internal async Task StopAsync()
     {
-        if (restoring == null) return PerformAsync(true);
-        restoring.Cancel();
-        return Task.CompletedTask;
+        if (clearing || quitting) return;
+        clearing = true;
+        restoring?.Cancel();
+        RefreshStatus();
+        // Clear launch intent before awaiting a possibly in-flight SET_ACTIVITY.
+        Remember(null);
+        try
+        {
+            await session.StopAsync();
+            if (!quitting && Data.Sounds && !App.Quiet) ElementSoundPlayer.Play(ElementSoundKind.Hide);
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException)
+        {
+            Warn("Disconnected. Discord didn’t confirm the clear. Check your profile.");
+            Host.Restore();
+        }
+        finally
+        {
+            clearing = false;
+            if (!quitting) RefreshStatus();
+        }
     }
 
-    private void RememberPublished()
+    private void Remember(Presence? snapshot)
     {
-        Data.Remember(session.Published);
+        Data.Remember(snapshot);
         ScheduleSave();
         Save();
     }
 
-    private async Task PerformAsync(bool stop, Presence? resume = null)
+    internal async Task ApplyAsync(Presence? resume = null)
     {
-        if (busy || quitting) return;
+        if (busy || clearing || quitting) return;
         busy = true;
         if (resume != null) restoring = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         Notice.IsOpen = false;
@@ -315,38 +345,23 @@ public sealed partial class MainPage : Page
         try
         {
             Save();
-            if (stop)
-            {
-                try { await session.StopAsync(); }
-                finally { RememberPublished(); }
-            }
-            else
-            {
-                try { await session.ApplyAsync(resume ?? Data.Current, restoring?.Token ?? lifetime.Token, resume != null); }
-                finally
-                {
-                    if (restoring?.IsCancellationRequested == true && !quitting)
-                    {
-                        try { await session.StopAsync(); }
-                        finally { RememberPublished(); }
-                    }
-                }
-                if (!quitting && Data.AutoApply) RememberPublished();
-            }
-            if (Data.Sounds && !App.Quiet) ElementSoundPlayer.Play(stop ? ElementSoundKind.Hide : ElementSoundKind.Invoke);
+            await session.ApplyAsync(resume ?? Data.Current, restoring?.Token ?? lifetime.Token, resume != null);
+            if (quitting || clearing || session.Published == null) return;
+            if (Data.AutoApply) Remember(session.Published);
+            if (Data.Sounds && !App.Quiet) ElementSoundPlayer.Play(ElementSoundKind.Invoke);
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or InvalidOperationException
             or TimeoutException or OperationCanceledException or UnauthorizedAccessException)
         {
-            if (quitting || restoring?.IsCancellationRequested == true) return;
-            Warn(stop ? "Disconnected. Discord didn’t confirm the clear. Check your profile." : ex switch
+            if (quitting || clearing || restoring?.IsCancellationRequested == true) return;
+            Warn(ex switch
             {
                 ArgumentException => ex.Message,
                 DiscordRpcException rpc => $"Discord rejected the activity ({rpc.Code}). Check your Application ID, images and links.",
                 _ => "Can’t connect to Discord. Open the desktop app, check your Application ID and try again."
             });
             Host.Restore();
-            if (ex is ArgumentException && !stop)
+            if (ex is ArgumentException)
             {
                 validationError = ex.Message;
                 if (ex.Message.Contains("Application ID", StringComparison.Ordinal))
