@@ -60,6 +60,11 @@ public sealed partial class MainWindow : Window
     internal async void Start()
     {
         if (!tray.Available) TrayLost();
+        else if (PortableUpdateWorker.Recovered)
+        {
+            Activate();
+            Editor.Warn("The update couldn’t start. Your previous version was restored.");
+        }
         else if (!Editor.Data.LaunchHidden(tray.Available, Editor.NeedsAttention)) Activate();
         if (Editor.Data.AutoApply && Editor.Data.Resume is { } last && !Editor.NeedsAttention) await Editor.ApplyAsync(last);
     }
@@ -88,6 +93,22 @@ public sealed partial class MainWindow : Window
 
     internal async void ClearFromTray() => await Editor.StopAsync();
 
+    internal async Task RestartForUpdateAsync(string directory, string digest, CancellationToken token)
+    {
+        if (exiting || !Editor.Save()) throw new IOException("Cannot restart before saving.");
+        exiting = true;
+        Shell.IsHitTestVisible = false;
+        try { await PortableUpdateWorker.StartAsync(directory, digest, token); }
+        catch
+        {
+            exiting = false;
+            Shell.IsHitTestVisible = true;
+            throw;
+        }
+        // Let the task that requested this restart complete before shutdown waits on it.
+        DispatcherQueue.TryEnqueue(async () => await FinishExitAsync());
+    }
+
     internal async void Quit()
     {
         if (exiting) return;
@@ -107,6 +128,11 @@ public sealed partial class MainWindow : Window
         }
         exiting = true;
         Shell.IsHitTestVisible = false;
+        await FinishExitAsync();
+    }
+
+    private async Task FinishExitAsync()
+    {
         await Editor.ShutdownAsync();
         tray.Dispose();
         closed = true;

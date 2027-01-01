@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Stable version to build without signing or publishing
+        description: Stable version to build and test without publishing
         required: true
         default: v1.0.0
         type: string
@@ -24,7 +24,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 30
     outputs:
-      sha256: ${{ steps.sign.outputs.sha256 }}
+      sha256: ${{ steps.package.outputs.sha256 }}
       commit: ${{ steps.source.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,36 +43,21 @@ jobs:
       - name: Run offline checks
         shell: pwsh
         run: dotnet run --project tests/Studio.Checks -c Release
-      - name: Build and verify the x64 MSIX
+      - name: Build and verify the portable x64 executable
         id: package
         shell: pwsh
-        env:
-          PRESENCE_STUDIO_PUBLISHER: ${{ vars.PRESENCE_STUDIO_PUBLISHER }}
         run: |
-          ./.github/scripts/Build-Release.ps1 -Tag $env:RELEASE_TAG -Repository $env:GITHUB_REPOSITORY `
-            -OutputPath (Join-Path $env:RUNNER_TEMP 'release/PresenceStudio-win-x64.msix')
-      - name: Sign and verify tagged builds
-        if: github.event_name == 'push'
-        id: sign
-        shell: pwsh
-        env:
-          PRESENCE_STUDIO_PUBLISHER: ${{ vars.PRESENCE_STUDIO_PUBLISHER }}
-          PRESENCE_STUDIO_SIGNING_PFX_BASE64: ${{ secrets.PRESENCE_STUDIO_SIGNING_PFX_BASE64 }}
-          PRESENCE_STUDIO_SIGNING_PFX_PASSWORD: ${{ secrets.PRESENCE_STUDIO_SIGNING_PFX_PASSWORD }}
-          SIGN_TOOL: ${{ steps.package.outputs.signtool }}
-          EXPECTED_SHA256: ${{ steps.package.outputs.sha256 }}
-        run: |
-          ./packaging/Sign-Release.ps1 -SignTool $env:SIGN_TOOL -ExpectedSha256 $env:EXPECTED_SHA256 `
-            -Package (Join-Path $env:RUNNER_TEMP 'release/PresenceStudio-win-x64.msix')
+          ./.github/scripts/Build-Release.ps1 -Tag $env:RELEASE_TAG `
+            -OutputPath (Join-Path $env:RUNNER_TEMP 'release/PresenceStudio-win-x64.exe')
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: PresenceStudio-${{ env.RELEASE_TAG }}-win-x64-${{ github.event_name == 'push' && 'signed' || 'unsigned' }}
-          path: ${{ runner.temp }}/release/PresenceStudio-win-x64.msix
+          name: PresenceStudio-${{ env.RELEASE_TAG }}-win-x64
+          path: ${{ runner.temp }}/release/PresenceStudio-win-x64.exe
           compression-level: 0
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'push' && needs.build.outputs.sha256 != ''
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'ShadowNineX/Presence-Studio' && needs.build.outputs.sha256 != ''
     needs: build
     runs-on: windows-2025
     timeout-minutes: 10
@@ -84,8 +69,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: PresenceStudio-${{ env.RELEASE_TAG }}-win-x64-signed
-      - name: Verify the signed package and publish a newer stable release
+          name: PresenceStudio-${{ env.RELEASE_TAG }}-win-x64
+      - name: Verify the executable and publish a newer stable release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -93,11 +78,12 @@ jobs:
           BUILD_COMMIT: ${{ needs.build.outputs.commit }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $repo = $env:GITHUB_REPOSITORY
+          $repo = 'ShadowNineX/Presence-Studio'
+          if ($env:GITHUB_REPOSITORY -cne $repo) { throw 'Only the official repository can publish releases.' }
           $tag = $env:RELEASE_TAG
-          $package = Get-Item -LiteralPath 'PresenceStudio-win-x64.msix'
+          $package = Get-Item -LiteralPath 'PresenceStudio-win-x64.exe'
           $sha256 = (Get-FileHash -LiteralPath $package.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($sha256 -cne $env:EXPECTED_SHA256) { throw 'The downloaded MSIX differs from the signed build.' }
+          if ($sha256 -cne $env:EXPECTED_SHA256) { throw 'The executable changed after the build.' }
 
           $latest = Invoke-WebRequest -Uri "${env:GITHUB_API_URL}/repos/$repo/releases/latest" -SkipHttpErrorCheck -Headers @{
             Authorization = "Bearer $env:GH_TOKEN"
@@ -125,9 +111,9 @@ jobs:
           }
           $assetsJson = gh api "repos/$repo/releases/$($draft.databaseId)/assets"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $assets = @($assetsJson | ConvertFrom-Json | Where-Object name -CEQ $package.Name)
-          if ($assets.Count -ne 1 -or $assets[0].state -cne 'uploaded' -or
+          $assets = @($assetsJson | ConvertFrom-Json)
+          if ($assets.Count -ne 1 -or $assets[0].name -cne $package.Name -or $assets[0].state -cne 'uploaded' -or
               $assets[0].digest -cne "sha256:$sha256" -or $assets[0].size -ne $package.Length) {
-            throw 'GitHub did not report the expected MSIX digest and size. The release remains a draft.'
+            throw 'GitHub did not report the expected executable digest and size. The release remains a draft.'
           }
           gh release edit $tag --repo $repo --verify-tag --draft=false --latest

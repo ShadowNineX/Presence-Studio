@@ -1,8 +1,8 @@
 # Run in a signed-in Windows desktop session with the WinApp CLI.
-param([string]$App = "$PSScriptRoot\..\dist\PresenceStudio\PresenceStudio.exe")
+param([string]$App = "$PSScriptRoot\..\dist\PresenceStudio-win-x64.exe")
 $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path -LiteralPath $App).Path
-if (Get-Process PresenceStudio -ErrorAction SilentlyContinue) { throw 'Quit Presence Studio before running this check.' }
+if (Get-Process PresenceStudio,PresenceStudio-win-x64 -ErrorAction SilentlyContinue) { throw 'Quit Presence Studio before running this check.' }
 $null = Get-Command winapp
 $oldData = $env:PRESENCE_STUDIO_DATA
 $oldSound = $env:PRESENCE_STUDIO_SILENT
@@ -43,6 +43,9 @@ function Restore-StudioWindow {
 try {
     $env:PRESENCE_STUDIO_DATA = [IO.Path]::GetFullPath($directory)
     $env:PRESENCE_STUDIO_SILENT = '1'
+    $null = [IO.Directory]::CreateDirectory($directory)
+    '{"Profiles":[{"Profile":"Smoke test"}],"AutomaticUpdates":false}' |
+        Set-Content -LiteralPath (Join-Path $directory 'profiles.json')
     $instance = Start-Process -FilePath $exe -PassThru
     Wait-StudioState { $instance.MainWindowHandle -ne 0 } 'first launch'
     Start-Sleep -Milliseconds 750

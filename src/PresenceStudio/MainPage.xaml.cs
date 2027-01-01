@@ -71,7 +71,7 @@ public sealed partial class MainPage : Page
         Form.Padding = new Thickness(edge, 10, edge, 26);
         Monitor.Margin = new Thickness(stacked ? edge : 0, 6, edge, 26);
         Toolbar.Padding = new Thickness(edge, 10, edge, 16);
-        Profiles.MaxWidth = Math.Clamp(width - (width < 640 ? 188 : 360), 170, 300);
+        Profiles.MaxWidth = Math.Clamp(width - (width < 640 ? 230 : 400), 170, 300);
         Saved.Visibility = width < 640 ? Visibility.Collapsed : Visibility.Visible;
         bool compact = (stacked ? width : width * .6) - 2 * edge < 405 * scale;
         Tabs.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;

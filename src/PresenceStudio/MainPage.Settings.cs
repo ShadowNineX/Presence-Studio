@@ -65,20 +65,20 @@ public sealed partial class MainPage
         Toggle("UI sounds", Data.Sounds, on => { Data.Sounds = on; Host.ApplySettings(); });
         var startup = Toggle("Start with Windows", false, null, "Open Presence Studio when you sign in.");
         startup.IsEnabled = false;
-        dialog.Opened += async (_, _) =>
+        dialog.Opened += (_, _) =>
         {
             try
             {
-                startup.IsOn = await WindowsRelease.StartsAtLoginAsync();
+                startup.IsOn = WindowsRelease.StartsAtLogin();
                 startup.IsEnabled = true;
             }
             catch { Issue("Windows startup settings couldn’t be read."); }
         };
-        startup.Toggled += async (_, _) =>
+        startup.Toggled += (_, _) =>
         {
             if (!startup.IsEnabled) return;
             startup.IsEnabled = false;
-            try { await WindowsRelease.SetStartupAsync(startup.IsOn); }
+            try { WindowsRelease.SetStartup(startup.IsOn); }
             catch
             {
                 startup.IsOn = !startup.IsOn;
@@ -99,17 +99,17 @@ public sealed partial class MainPage
         }, "Restore the last shared activity on launch. Clear it to stop resuming.");
         Action? unsubscribe = null;
         string version = WindowsRelease.Version.ToString(3);
-        if (WindowsRelease.Installed != null)
+        if (WindowsRelease.Portable)
         {
-            Toggle("Automatic updates", Data.AutomaticUpdates, on =>
+            Toggle("Check for updates automatically", Data.AutomaticUpdates, on =>
             {
                 Data.AutomaticUpdates = on;
                 if (!on) scheduledCheck?.Cancel();
-                else _ = CheckForUpdatesAsync(automatic: true);
-            }, "Check GitHub at launch and every six hours. Apply updates on the next launch.");
+                else _ = UpdateAsync(automatic: true);
+            }, "Check GitHub at launch and every six hours. You choose when to restart.");
             unsubscribe = AddUpdateControls(panel);
         }
-        else version += " portable";
+        else version += " development";
         panel.Children.Add(new TextBlock
         {
             Text = $"Presence Studio {version}   ·   DiscordPresenceSharp 0.2.2\nProfiles stay on this PC. Exports include your Application ID and links.",
@@ -126,6 +126,8 @@ public sealed partial class MainPage
         void SizeSettings(XamlRoot root, XamlRootChangedEventArgs? _) =>
             viewport.MaxHeight = Math.Max(96, root.Size.Height - 224);
         AutomationProperties.SetAutomationId(viewport, "SettingsScroll");
+        if (ReferenceEquals(sender, UpdateIndicator))
+            dialog.Opened += (_, _) => viewport.ChangeView(null, viewport.ScrollableHeight, null, true);
         var root = XamlRoot;
         SizeSettings(root, null);
         root.Changed += SizeSettings;

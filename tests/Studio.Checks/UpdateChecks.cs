@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -7,12 +6,12 @@ using PresenceStudio.Core;
 
 internal static class UpdateChecks
 {
-    private const string Repo = "example/studio";
-    private const string Asset = "PresenceStudio-win-x64.msix";
+    private const string Repo = "ShadowNineX/Presence-Studio";
+    private const string Asset = "PresenceStudio-win-x64.exe";
     private const string Url = $"https://github.com/{Repo}/releases/download/v1.1.0/{Asset}";
     private const string Api = $"https://api.github.com/repos/{Repo}/releases/latest";
     private const string ContentHost = "https://release-assets.githubusercontent.com/asset";
-    private static readonly InstalledApp Installed = new("Studio.Test", "CN=Example", new(1, 0, 0, 0));
+    private static readonly Version Installed = new(1, 0, 0, 0);
     private static readonly Version Newer = new(1, 1, 0, 0);
 
     private sealed class Fixture(Func<Uri, HttpResponseMessage> respond) : HttpMessageHandler
@@ -29,32 +28,9 @@ internal static class UpdateChecks
         }
     }
 
-    private static byte[] Package(string name = "Studio.Test", string publisher = "CN=Example",
-        string arch = "x64", string version = "1.1.0.0", bool signatureEntry = true, bool duplicate = false)
-    {
-        using var buffer = new MemoryStream();
-        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, true))
-        {
-            using (var writer = new StreamWriter(zip.CreateEntry("AppxManifest.xml").Open()))
-                writer.Write($"""
-                    <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10">
-                      <Identity Name="{name}" Publisher="{publisher}" ProcessorArchitecture="{arch}" Version="{version}"/>
-                    </Package>
-                    """);
-            if (duplicate) zip.CreateEntry("appxmanifest.XML");
-            // Only exercise the structural check. Actual signature verification belongs to Windows.
-            if (signatureEntry)
-            {
-                using var entry = zip.CreateEntry("AppxSignature.p7x").Open();
-                entry.WriteByte(0);
-            }
-        }
-        return buffer.ToArray();
-    }
-
     internal static async Task Run()
     {
-        var bytes = Package();
+        var bytes = Encoding.UTF8.GetBytes("private release fixture");
         var digest = "sha256:" + Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         string Json(string tag = "v1.1.0", bool draft = false, bool prerelease = false, int assets = 1,
             string name = Asset, string url = Url, string? hash = null, long? size = null, string state = "uploaded") =>
@@ -76,14 +52,14 @@ internal static class UpdateChecks
             _ => throw new Exception("Unexpected outbound request in fixture")
         });
         using var http = new HttpClient(handler);
-        var client = new GitHubUpdates(http, Repo);
-        Task<Release?> Latest() => client.LatestAsync(Installed.Version, default);
+        var client = new GitHubUpdates(http);
+        Task<Release?> Latest() => client.LatestAsync(Installed, default);
         var update = await Latest() ?? throw new Exception("Missing update");
         Checks.Require(update.Version == Newer && update.Download.AbsoluteUri == Url, "new release available");
         using var output = new MemoryStream();
         await client.DownloadAsync(update, output, null, default);
         output.Position = 0;
-        GitHubUpdates.ValidatePackage(output, Installed, update.Version);
+        Checks.Require(GitHubUpdates.Repository == Repo, "only the official GitHub repository is configured");
         Checks.Require(bytes.SequenceEqual(output.ToArray()) && handler.Calls == 3, "verified package bytes and redirect");
 
         foreach (var tag in new[] { "v1.0.0", "v0.9.9" })
@@ -98,7 +74,7 @@ internal static class UpdateChecks
         {
             Json("1.1.0"), Json("v1.1.0-preview"), Json("v1.01.0"), Json("v1.1.0.0"), Json("v1.65536.0"),
             Json(draft: true), Json(prerelease: true), Json(assets: 0), Json(assets: 2), Json(name: "Other.msix"),
-            Json(url: "https://example.org/other.msix"), Json(hash: "sha256:bad"), Json(size: 0),
+            Json(url: "https://example.org/other.exe"), Json(url: Url.Replace(Repo, "other/studio")), Json(hash: "sha256:bad"), Json(size: 0),
             Json(size: 600_000_000), Json(state: "open")
         })
         {
@@ -111,7 +87,7 @@ internal static class UpdateChecks
         using (var canceled = new CancellationTokenSource())
         {
             canceled.Cancel();
-            await Refuse<OperationCanceledException>(() => client.LatestAsync(Installed.Version, canceled.Token), "canceled check");
+            await Refuse<OperationCanceledException>(() => client.LatestAsync(Installed, canceled.Token), "canceled check");
         }
         Task Download() => client.DownloadAsync(update, Stream.Null, null, default);
         foreach (var host in new[] { "https://example.org/asset", "http://release-assets.githubusercontent.com/asset",
@@ -126,15 +102,13 @@ internal static class UpdateChecks
         body = bytes.ToArray();
         body[0] ^= 1;
         await Refuse(Download, "digest mismatch");
-        foreach (var invalid in new[] { Package(name: "Other"), Package(publisher: "CN=Other"), Package(arch: "arm64"),
-            Package(version: "1.0.1.0"), Package(signatureEntry: false), Package(duplicate: true) })
+        await Refuse(() =>
         {
-            using var stream = new MemoryStream(invalid);
-            await Refuse(() => { GitHubUpdates.ValidatePackage(stream, Installed, Newer); return Task.CompletedTask; }, "package mismatch");
-        }
-        Console.WriteLine("PASS GitHub release, asset and MSIX identity fixtures (no network or installation)");
+            GitHubUpdates.ValidateExecutable(Environment.ProcessPath!, Newer);
+            return Task.CompletedTask;
+        }, "unrelated executable");
+        Console.WriteLine("PASS GitHub-only release, hash, download host and EXE checks (offline)");
     }
-
     private static Task Refuse(Func<Task> action, string reason) => Refuse<InvalidDataException>(action, reason);
     private static async Task Refuse<T>(Func<Task> action, string reason) where T : Exception
     {

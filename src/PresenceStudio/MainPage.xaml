@@ -33,6 +33,9 @@
             </StackPanel>
             <StackPanel Grid.Column="2" Spacing="12" Orientation="Horizontal">
                 <TextBlock x:Name="Saved" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                <Button x:Name="UpdateIndicator" Visibility="Collapsed" Style="{StaticResource Tool}" ToolTipService.ToolTip="App updates" AutomationProperties.Name="App updates" Click="ShowSettings">
+                    <FontIcon Glyph="&#xE896;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                </Button>
                 <Button Style="{StaticResource Tool}" ToolTipService.ToolTip="Settings" AutomationProperties.Name="Settings" Click="ShowSettings"><FontIcon Glyph="&#xE713;" FontSize="16"/></Button>
             </StackPanel>
         </Grid>

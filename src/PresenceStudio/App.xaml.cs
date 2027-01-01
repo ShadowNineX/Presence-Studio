@@ -15,8 +15,9 @@ public partial class App : Application
 
     public App() => InitializeComponent();
 
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        if (await PortableUpdateWorker.TryHandleLaunchAsync()) return;
         string key = @"Local\PresenceStudio." + WindowsIdentity.GetCurrent().User!.Value;
         restore = new(false, EventResetMode.AutoReset, key, out bool first);
         if (!first)
@@ -37,5 +38,6 @@ public partial class App : Application
             restore.Dispose();
         };
         window.Start();
+        PortableUpdateWorker.ReportReady();
     }
 }

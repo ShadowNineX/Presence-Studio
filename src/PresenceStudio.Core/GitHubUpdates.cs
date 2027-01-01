@@ -1,31 +1,20 @@
-using System.IO.Compression;
+using System.Diagnostics;
+using System.Reflection.PortableExecutable;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Xml;
-using System.Xml.Linq;
 
 namespace PresenceStudio.Core;
 
-public sealed record InstalledApp(string Name, string Publisher, Version Version);
 public sealed record Release(Version Version, Uri Download, long Size, string Digest);
 
 /// <summary>Reads one stable x64 asset. The caller supplies an HTTP client with redirects disabled.</summary>
-public sealed class GitHubUpdates
+public sealed class GitHubUpdates(HttpClient http)
 {
-    private const string Asset = "PresenceStudio-win-x64.msix";
+    private const string Asset = "PresenceStudio-win-x64.exe";
     private const long MaximumBytes = 512L * 1024 * 1024;
-    private readonly HttpClient http;
-    private readonly string repository;
-
-    public GitHubUpdates(HttpClient http, string repository)
-    {
-        if (!Regex.IsMatch(repository, @"\A[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}\z"))
-            throw new ArgumentException("Expected a GitHub owner and repository.");
-        this.repository = repository;
-        this.http = http;
-    }
+    public const string Repository = "ShadowNineX/Presence-Studio";
 
     private static HttpRequestMessage Get(Uri uri)
     {
@@ -36,7 +25,7 @@ public sealed class GitHubUpdates
 
     public async Task<Release?> LatestAsync(Version installed, CancellationToken token)
     {
-        using var request = Get(new Uri($"https://api.github.com/repos/{repository}/releases/latest"));
+        using var request = Get(new Uri($"https://api.github.com/repos/{Repository}/releases/latest"));
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -55,7 +44,7 @@ public sealed class GitHubUpdates
             .Where(item => item.GetProperty("name").GetString() == Asset).Take(2).ToArray();
         if (assets.Length != 1) throw new InvalidDataException("Expected one Windows x64 package.");
         var asset = assets[0];
-        string url = $"https://github.com/{repository}/releases/download/{tag}/{Asset}";
+        string url = $"https://github.com/{Repository}/releases/download/{tag}/{Asset}";
         long size = asset.GetProperty("size").GetInt64();
         string? digest = asset.GetProperty("digest").GetString();
         if (asset.GetProperty("state").GetString() != "uploaded" || asset.GetProperty("browser_download_url").GetString() != url
@@ -66,7 +55,7 @@ public sealed class GitHubUpdates
 
     private async Task<HttpResponseMessage> OpenAsync(Release release, CancellationToken token)
     {
-        var expected = $"https://github.com/{repository}/releases/download/v{release.Version.ToString(3)}/{Asset}";
+        var expected = $"https://github.com/{Repository}/releases/download/v{release.Version.ToString(3)}/{Asset}";
         if (release.Download.OriginalString != expected || release.Size is <= 0 or > MaximumBytes)
             throw new InvalidDataException("Unexpected release URL or size.");
         using var request = Get(release.Download);
@@ -107,21 +96,15 @@ public sealed class GitHubUpdates
             throw new InvalidDataException("Release size or SHA-256 mismatch.");
     }
 
-    // Windows validates the package signature and trust chain during deployment.
-    public static void ValidatePackage(Stream input, InstalledApp current, Version advertised)
+    public static void ValidateExecutable(string path, Version advertised)
     {
-        using var archive = new ZipArchive(input, ZipArchiveMode.Read, true);
-        var manifests = archive.Entries.Where(x => x.FullName.Equals("AppxManifest.xml", StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (manifests is not [{ Length: > 0 and <= 1024 * 1024 } manifest] || archive.GetEntry("AppxSignature.p7x") is not { Length: > 0 })
-            throw new InvalidDataException("Missing package signature or manifest.");
-        using var stream = manifest.Open();
-        using var reader = XmlReader.Create(stream, new() { DtdProcessing = DtdProcessing.Prohibit, MaxCharactersInDocument = 1024 * 1024 });
-        XNamespace ns = "http://schemas.microsoft.com/appx/manifest/foundation/windows10";
-        var root = XElement.Load(reader);
-        var identities = root.Elements(ns + "Identity").ToArray();
-        if (root.Name != ns + "Package" || identities is not [var id] || advertised <= current.Version
-            || (string?)id.Attribute("Name") != current.Name || (string?)id.Attribute("Publisher") != current.Publisher
-            || (string?)id.Attribute("ProcessorArchitecture") != "x64" || (string?)id.Attribute("Version") != advertised.ToString(4))
-            throw new InvalidDataException("The update does not match the installed app.");
+        var info = FileVersionInfo.GetVersionInfo(path);
+        if (info.ProductName != "Presence Studio" || !Version.TryParse(info.FileVersion, out var actual)
+            || actual != advertised || info.ProductVersion?.Split('+')[0] != advertised.ToString(3))
+            throw new InvalidDataException("This executable does not match the advertised Presence Studio version.");
+        using var stream = File.OpenRead(path);
+        using var reader = new PEReader(stream);
+        if (reader.PEHeaders.CoffHeader.Machine != Machine.Amd64 || reader.PEHeaders.IsDll)
+            throw new InvalidDataException("Expected a Windows x64 executable.");
     }
 }
