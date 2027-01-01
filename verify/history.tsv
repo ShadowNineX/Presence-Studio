@@ -35,3 +35,6 @@ ts	id	event	commit	hash	note	result
 2027-01-01T11:02:44Z	privacy	run	c05d633	93ef462736ef8882	exit 0, 3 s	holds
 2027-01-01T11:02:47Z	wait	run	c05d633	56cdd1afeb9df609	exit 0, 3 s	holds
 2027-01-01T11:02:50Z	system	run	c05d633	997a4571a5ea202c	exit 0, 3 s	holds
+2027-01-01T11:04:27Z	native	add	34c2faa	bf63892df8b4f2da	On Windows desktop a minimized or closed window restores, duplicate starts reuse one process, and the draft survives start in tray.	unchecked
+2027-01-01T11:04:32Z	native	run	34c2faa	bf63892df8b4f2da	exit 0, 19.3 s	holds
+2027-01-01T11:05:30Z	native	mutate	34c2faa	bf63892df8b4f2da	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/native.txt	killed 1 of 1
