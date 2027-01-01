@@ -62,6 +62,13 @@ internal static class UpdateChecks
         Checks.Require(GitHubUpdates.Repository == Repo, "only the official GitHub repository is configured");
         Checks.Require(bytes.SequenceEqual(output.ToArray()) && handler.Calls == 3, "verified package bytes and redirect");
 
+        int requests = handler.Calls;
+        json = Json("v1.2.0", url: Url.Replace("v1.1.0", "v1.2.0"));
+        var refreshed = await Latest();
+        Checks.Require(refreshed?.Version == new Version(1, 2, 0, 0), "newer offer replaces a pending update");
+        json = Json("v1.0.0");
+        Checks.Require(await Latest() == null && handler.Calls == requests + 2, "withdrawn update clears without downloading");
+
         foreach (var tag in new[] { "v1.0.0", "v0.9.9" })
         {
             json = Json(tag);
@@ -73,7 +80,7 @@ internal static class UpdateChecks
         foreach (var invalid in new[]
         {
             Json("1.1.0"), Json("v1.1.0-preview"), Json("v1.01.0"), Json("v1.1.0.0"), Json("v1.65536.0"),
-            Json(draft: true), Json(prerelease: true), Json(assets: 0), Json(assets: 2), Json(name: "Other.msix"),
+            Json(draft: true), Json(prerelease: true), Json(assets: 0), Json(assets: 2), Json(name: "Other.exe"),
             Json(url: "https://example.org/other.exe"), Json(url: Url.Replace(Repo, "other/studio")), Json(hash: "sha256:bad"), Json(size: 0),
             Json(size: 600_000_000), Json(state: "open")
         })

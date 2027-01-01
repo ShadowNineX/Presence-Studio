@@ -25,7 +25,7 @@ public sealed partial class MainPage
             await Task.Delay(TimeSpan.FromSeconds(20), token);
             while (!token.IsCancellationRequested)
             {
-                if (Data.AutomaticUpdates && !readOnly && available == null) await UpdateAsync(automatic: true);
+                if (Data.AutomaticUpdates && !readOnly) await UpdateAsync(automatic: true);
                 await Task.Delay(TimeSpan.FromHours(6), token);
             }
         }
@@ -78,6 +78,7 @@ public sealed partial class MainPage
         catch (OperationCanceledException) when (check.IsCancellationRequested) { updateStatus = "Update canceled."; }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
+            available = null;
             updateStatus = "No public release found. Try again later.";
         }
         catch (Exception ex)

@@ -9,8 +9,22 @@ public sealed partial class MainPage
 {
     public sealed record ProfileCaption(string Name)
     {
-        private readonly int split = System.Globalization.StringInfo.ParseCombiningCharacters(Name) is { Length: > 12 } starts
-            ? starts[^5] : Name.Length;
+        private readonly int split = SplitCaption(Name);
+
+        private static int SplitCaption(string name)
+        {
+            var starts = System.Globalization.StringInfo.ParseCombiningCharacters(name);
+            if (starts.Length <= 16) return name.Length;
+            // TextBlock drops trailing spaces. Keep word separators inside one
+            // block and preserve the final characters when the name is clipped.
+            for (int tail = 5; tail <= 9; tail++)
+            {
+                var index = starts[^tail];
+                if (!char.IsWhiteSpace(name[index - 1]) && !char.IsWhiteSpace(name[index])) return index;
+            }
+            return name.Length;
+        }
+
         public string Head => Name[..split];
         public string Tail => Name[split..];
         public override string ToString() => Name;
